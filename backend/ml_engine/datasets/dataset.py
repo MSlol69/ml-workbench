@@ -22,3 +22,10 @@ class Dataset:
             raise ValueError(f"Column '{y_label}' does not exist")
         self.y_label = y_label
 
+    def get_features_target(self) -> tuple[pd.DataFrame, pd.Series]:
+        if self.y_label is None:
+            raise ValueError(f"No y_label selected.")
+        y = self.data[self.y_label]
+        X = self.data.drop(columns=[self.y_label])
+        return X, y
+
