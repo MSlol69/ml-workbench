@@ -1,6 +1,10 @@
 import io
+
+from sklearn.linear_model import LinearRegression
+
 from backend.ml_engine.datasets.dataset import Dataset
 from backend.ml_engine.experiments.experiment import Experiment
+from backend.ml_engine.models.model_config import ModelConfig
 import pytest
 # Dataset class
 
@@ -62,4 +66,37 @@ def test_split_data_without_dataset(experiment):
     with pytest.raises(ValueError):
         experiment.split_data()
 
+def test_models(experiment):
+    assert experiment.models == []
+    config = ModelConfig(LinearRegression())
+    experiment.models = [config]
+    assert experiment.models == [config]
+    experiment.models = []
+    assert experiment.models == []
 
+def test_models_invalid(experiment):
+    config = ModelConfig(LinearRegression())
+    experiment.models = [config]
+    with pytest.raises(ValueError):
+        experiment.models = ["config"]
+    with pytest.raises(ValueError):
+        experiment.models = [LinearRegression()]
+    with pytest.raises(ValueError):
+        experiment.models = [1]
+    assert experiment.models == [config]
+
+def test_models_copies(experiment):
+    config = ModelConfig(LinearRegression())
+    models = [config]
+    experiment.models = models
+    assert experiment.models == models
+    models.clear()
+    assert experiment.models == [config]
+
+def test_models_two_experiments():
+    exp1 = Experiment(Dataset, name="test_experiment1", test_size=0.5)
+    exp2 = Experiment(Dataset, name="test_experiment2", test_size=0.5)
+    assert exp1.models == exp2.models == []
+    config = ModelConfig(LinearRegression())
+    exp1.models = [config]
+    assert exp1.models != exp2.models
