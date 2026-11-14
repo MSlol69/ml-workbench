@@ -100,3 +100,36 @@ def test_models_two_experiments():
     config = ModelConfig(LinearRegression())
     exp1.models = [config]
     assert exp1.models != exp2.models
+
+def test_add_model(experiment):
+    config = ModelConfig(LinearRegression())
+    experiment.add_model(config)
+    assert experiment.models == [config]
+
+    with pytest.raises(ValueError):
+        experiment.add_model(LinearRegression())
+    with pytest.raises(ValueError):
+        experiment.add_model("config")
+    with pytest.raises(ValueError):
+        experiment.add_model(1)
+
+    assert experiment.models == [config]
+
+
+def test_remove_model(experiment):
+    config = ModelConfig(LinearRegression())
+    config2 = ModelConfig(LinearRegression(), name="config2")
+    experiment.add_model(config)
+
+    assert not experiment.remove_model(config2)
+    assert experiment.remove_model(config)
+    assert experiment.models == []
+
+    with pytest.raises(ValueError):
+        experiment.remove_model(LinearRegression())
+    with pytest.raises(ValueError):
+        experiment.remove_model("config")
+    with pytest.raises(ValueError):
+        experiment.remove_model(1)
+
+    assert experiment.models == []
