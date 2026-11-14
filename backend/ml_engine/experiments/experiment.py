@@ -17,8 +17,8 @@ class Experiment:
         return train_test_split(X, y, test_size=self.test_size, random_state=self.random_state)
 
     @property
-    def models(self):
-        return self._models
+    def models(self) -> list[ModelConfig]:
+        return self._models.copy()
 
     @models.setter
     def models(self, models: list[ModelConfig]):
@@ -30,4 +30,17 @@ class Experiment:
             if not isinstance(model, ModelConfig):
                 raise ValueError("Model needs to be a ModelConfig object")
         self._models = models.copy()
+
+    def add_model(self, model: ModelConfig)->None:
+        if not isinstance(model, ModelConfig):
+            raise ValueError("Model needs to be a ModelConfig object")
+        self._models.append(model)
+
+    def remove_model(self, model: ModelConfig) -> bool:
+        if not isinstance(model, ModelConfig):
+            raise ValueError("Model needs to be a ModelConfig object")
+        if model not in self._models:
+            return False
+        self._models.remove(model)
+        return True
 
