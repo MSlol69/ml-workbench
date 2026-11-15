@@ -42,7 +42,7 @@ def preprocessing_config():
         name="standard",
         numerical_scaler="StandardScaler",
         missing_numerical_values="mean",
-        missing_categorical_values="most frequent",
+        missing_categorical_values="most_frequent",
         categorical_encoding="OneHotEncoder"
     )
 

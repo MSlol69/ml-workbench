@@ -12,9 +12,9 @@ class PreprocessingConfig:
     def __post_init__(self):
         if self.numerical_scaler not in ["StandardScaler", "MinMaxScaler", "RobustScaler", None]:
             raise ValueError(f"Unknown value for numerical_scaler {self.numerical_scaler}")
-        if self.missing_numerical_values not in ["mean", "median", "most frequent", None]:
+        if self.missing_numerical_values not in ["mean", "median", "most_frequent", None]:
             raise ValueError(f"Unknown value for missing_numerical_values {self.missing_numerical_values}")
-        if self.missing_categorical_values not in ["constant", "most frequent", None]:
+        if self.missing_categorical_values not in ["constant", "most_frequent", None]:
             raise ValueError(f"Unknown value for missing_categorical_values {self.missing_categorical_values}")
         if self.categorical_encoding not in ["OneHotEncoder", "OrdinalEncoder", None]:
             raise ValueError(f"Unknown value for categorical_encoding {self.categorical_encoding}")
