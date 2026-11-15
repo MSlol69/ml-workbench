@@ -5,6 +5,7 @@ from sklearn.linear_model import LinearRegression
 from backend.ml_engine.datasets.dataset import Dataset
 from backend.ml_engine.experiments.experiment import Experiment
 from backend.ml_engine.models.model_config import ModelConfig
+from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 import pytest
 # Dataset class
 
@@ -34,6 +35,27 @@ def experiment(dataset):
     test_size = 0.3
     random_state = 42
     return Experiment(dataset, name, test_size, random_state)
+
+@pytest.fixture
+def preprocessing_config():
+    return PreprocessingConfig(
+        name="standard",
+        numerical_scaler="StandardScaler",
+        missing_numerical_values="mean",
+        missing_categorical_values="most frequent",
+        categorical_encoding="OneHotEncoder"
+    )
+
+
+@pytest.fixture
+def second_preprocessing_config():
+    return PreprocessingConfig(
+        name="minmax",
+        numerical_scaler="MinMaxScaler",
+        missing_numerical_values="median",
+        missing_categorical_values="constant",
+        categorical_encoding="OrdinalEncoder"
+    )
 
 def test_init_experiment(experiment, dataset):
     assert experiment.name == "test_experiment"
@@ -133,3 +155,176 @@ def test_remove_model(experiment):
         experiment.remove_model(1)
 
     assert experiment.models == []
+
+def test_preprocessing_configs_default_empty(dataset):
+    experiment = Experiment(dataset=dataset)
+
+    assert experiment.preprocessing_configs == []
+
+
+def test_preprocessing_configs_initialization(
+    dataset, preprocessing_config
+):
+    experiment = Experiment(
+        dataset=dataset,
+        preprocessing_configs=[preprocessing_config]
+    )
+
+    assert experiment.preprocessing_configs == [preprocessing_config]
+
+
+def test_preprocessing_configs_assignment(
+    dataset, preprocessing_config
+):
+    experiment = Experiment(dataset=dataset)
+
+    experiment.preprocessing_configs = [preprocessing_config]
+
+    assert experiment.preprocessing_configs == [preprocessing_config]
+
+
+@pytest.mark.parametrize(
+    "invalid_configs",
+    [
+        "invalid",
+        42,
+        {"name": "config"},
+        (1, 2),
+        [42],
+        ["invalid"],
+    ]
+)
+def test_invalid_preprocessing_configs_assignment(
+    dataset, invalid_configs
+):
+    experiment = Experiment(dataset=dataset)
+
+    with pytest.raises(ValueError):
+        experiment.preprocessing_configs = invalid_configs
+
+    assert experiment.preprocessing_configs == []
+
+
+def test_add_processing(dataset, preprocessing_config):
+    experiment = Experiment(dataset=dataset)
+
+    experiment.add_preprocessing_config(preprocessing_config)
+
+    assert experiment.preprocessing_configs == [preprocessing_config]
+
+
+@pytest.mark.parametrize("invalid_config", [42, "invalid", None, []])
+def test_add_invalid_processing(dataset, invalid_config):
+    experiment = Experiment(dataset=dataset)
+
+    with pytest.raises(ValueError):
+        experiment.add_preprocessing_config(invalid_config)
+
+    assert experiment.preprocessing_configs == []
+
+
+def test_remove_existing_processing(dataset, preprocessing_config):
+    experiment = Experiment(
+        dataset=dataset,
+        preprocessing_configs=[preprocessing_config]
+    )
+
+    result = experiment.remove_preprocessing_config(preprocessing_config)
+
+    assert result is True
+    assert experiment.preprocessing_configs == []
+
+
+def test_remove_nonexistent_processing(
+    dataset, preprocessing_config, second_preprocessing_config
+):
+    experiment = Experiment(
+        dataset=dataset,
+        preprocessing_configs=[preprocessing_config]
+    )
+
+    result = experiment.remove_preprocessing_config(second_preprocessing_config)
+
+    assert result is False
+    assert experiment.preprocessing_configs == [preprocessing_config]
+
+
+def test_remove_invalid_processing(dataset, preprocessing_config):
+    experiment = Experiment(
+        dataset=dataset,
+        preprocessing_configs=[preprocessing_config]
+    )
+
+    with pytest.raises(ValueError):
+        experiment.remove_preprocessing_config("invalid")
+
+    assert experiment.preprocessing_configs == [preprocessing_config]
+
+
+def test_preprocessing_configs_constructor_copies_list(
+    dataset, preprocessing_config
+):
+    configs = [preprocessing_config]
+
+    experiment = Experiment(
+        dataset=dataset,
+        preprocessing_configs=configs
+    )
+
+    configs.clear()
+
+    assert experiment.preprocessing_configs == [preprocessing_config]
+
+
+def test_preprocessing_configs_setter_copies_list(
+    dataset, preprocessing_config
+):
+    experiment = Experiment(dataset=dataset)
+    configs = [preprocessing_config]
+
+    experiment.preprocessing_configs = configs
+    configs.clear()
+
+    assert experiment.preprocessing_configs == [preprocessing_config]
+
+
+def test_preprocessing_configs_getter_returns_copy(
+    dataset, preprocessing_config
+):
+    experiment = Experiment(
+        dataset=dataset,
+        preprocessing_configs=[preprocessing_config]
+    )
+
+    returned_configs = experiment.preprocessing_configs
+    returned_configs.clear()
+
+    assert experiment.preprocessing_configs == [preprocessing_config]
+
+
+def test_invalid_assignment_preserves_existing_configs(
+    dataset, preprocessing_config
+):
+    experiment = Experiment(
+        dataset=dataset,
+        preprocessing_configs=[preprocessing_config]
+    )
+
+    with pytest.raises(ValueError):
+        experiment.preprocessing_configs = ["invalid"]
+
+    assert experiment.preprocessing_configs == [preprocessing_config]
+
+
+def test_multiple_preprocessing_configs(
+    dataset, preprocessing_config, second_preprocessing_config
+):
+    experiment = Experiment(dataset=dataset)
+
+    experiment.add_preprocessing_config(preprocessing_config)
+    experiment.add_preprocessing_config(second_preprocessing_config)
+
+    assert experiment.preprocessing_configs == [
+        preprocessing_config,
+        second_preprocessing_config
+    ]
