@@ -3,43 +3,18 @@ from sklearn.compose import ColumnTransformer
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 from .options import NUMERICAL_SCALER, MISSING_NUMERICAL_VALUES, MISSING_CATEGORICAL_VALUES, CATEGORICAL_ENCODING
 
-def get_numerical_scaler(numerical_scaler: str | None):
-    if not numerical_scaler in NUMERICAL_SCALER.keys():
-        raise ValueError(f"Unknown numerical_scaler: {numerical_scaler}")
+def create_transformer(option: str | None, mapping: dict):
+    if not option in mapping:
+        raise ValueError(f"Unknown option at create_transformer(): {option}")
 
-    factory = NUMERICAL_SCALER[numerical_scaler]
+    factory = mapping[option]
     return factory() if factory is not None else None
-
-
-def get_categorical_encoding(categorical_encoding: str | None):
-    if not categorical_encoding in CATEGORICAL_ENCODING.keys():
-        raise ValueError(f"Unknown categorical_encoding: {categorical_encoding}")
-
-    factory = CATEGORICAL_ENCODING[categorical_encoding]
-    return factory() if factory is not None else None
-
-
-def get_missing_numerical_values(missing_numerical_values: str | None):
-    if not missing_numerical_values in MISSING_NUMERICAL_VALUES.keys():
-        raise ValueError(f"Unknown missing_numerical_values: {missing_numerical_values}")
-
-    factory = MISSING_NUMERICAL_VALUES[missing_numerical_values]
-    return factory() if factory is not None else None
-
-
-def get_missing_categorical_values(missing_categorical_values: str | None):
-    if not missing_categorical_values in MISSING_CATEGORICAL_VALUES.keys():
-        raise ValueError(f"Unknown missing_categorical_values: {missing_categorical_values}")
-
-    factory = MISSING_CATEGORICAL_VALUES[missing_categorical_values]
-    return factory() if factory is not None else None
-
 
 def build_pipeline(config: PreprocessingConfig, columns: dict)->ColumnTransformer:
-    numerical_scaler = get_numerical_scaler(config.numerical_scaler)
-    categorical_encoding = get_categorical_encoding(config.categorical_encoding)
-    missing_numerical_values = get_missing_numerical_values(config.missing_numerical_values)
-    missing_categorical_values = get_missing_categorical_values(config.missing_categorical_values)
+    numerical_scaler = create_transformer(config.numerical_scaler, NUMERICAL_SCALER)
+    categorical_encoding = create_transformer(config.categorical_encoding, CATEGORICAL_ENCODING)
+    missing_numerical_values = create_transformer(config.missing_numerical_values, MISSING_NUMERICAL_VALUES)
+    missing_categorical_values = create_transformer(config.missing_categorical_values, MISSING_CATEGORICAL_VALUES)
 
     numerical_pipeline = Pipeline([
         ("imputer", missing_numerical_values),
