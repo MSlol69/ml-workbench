@@ -1,3 +1,4 @@
+from pycparser.c_ast import TypeOf
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
@@ -11,6 +12,14 @@ def create_transformer(option: str | None, mapping: dict):
     return factory() if factory is not None else None
 
 def build_pipeline(config: PreprocessingConfig, columns: dict)->ColumnTransformer:
+    if not isinstance(columns, dict):
+        raise TypeError("columns should be a dict")
+    if not "numerical" in columns or not "categorical" in columns:
+        raise ValueError("Missing numerical or categorical columns")
+    if not isinstance(columns["numerical"], list) or not isinstance(columns["categorical"], list):
+        raise TypeError("numerical and categorical columns should be lists")
+
+
     numerical_scaler = create_transformer(config.numerical_scaler, NUMERICAL_SCALER)
     categorical_encoding = create_transformer(config.categorical_encoding, CATEGORICAL_ENCODING)
     missing_numerical_values = create_transformer(config.missing_numerical_values, MISSING_NUMERICAL_VALUES)
