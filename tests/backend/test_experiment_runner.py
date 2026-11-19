@@ -1,7 +1,7 @@
 import io
 
 import pandas as pd
-from sklearn.linear_model import LogisticRegression
+from sklearn.linear_model import LogisticRegression, LinearRegression
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder
 from sklearn.svm import SVC
@@ -15,6 +15,7 @@ import pytest
 from backend.ml_engine.models.model_config import ModelConfig
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 from sklearn.datasets import load_breast_cancer
+from sklearn.metrics import f1_score
 
 @pytest.fixture
 def dataset() -> Dataset:
@@ -123,8 +124,6 @@ def test_get_column_types():
         "categorical": ["degree", "city"]
     }
 
-
-
 def test_experiment_does_not_modify_dataset(experiment):
     original_data = experiment.dataset.data.copy(deep=True)
 
@@ -174,3 +173,37 @@ def test_no_preprocessing_config(experiment):
     for result in results:
         check_is_fitted(result.pipeline)
 
+def test_model_type(experiment):
+    runner = ExperimentRunner(experiment)
+    assert runner.check_model_type() == "classification"
+
+    runner.experiment.add_model(ModelConfig(model=LinearRegression()))
+    with pytest.raises(TypeError):
+        runner.check_model_type()
+
+def test_run_experiment_rejects_mixed_model_types(experiment):
+    runner = ExperimentRunner(experiment)
+    runner.experiment.add_model(ModelConfig(model=LinearRegression()))
+
+    with pytest.raises(TypeError, match="Not all models are of the same type"):
+        runner.run_experiment()
+
+
+
+def test_trained_pipelines_can_predict(experiment):
+    results = ExperimentRunner(experiment).run_experiment()
+    _, X_test, _, y_test = experiment.split_data()
+
+    for result in results:
+        predictions = result.pipeline.predict(X_test)
+
+        assert len(predictions) == len(y_test)
+        assert set(predictions).issubset(set(y_test))
+
+        expected_f1 = f1_score(
+            y_test,
+            predictions,
+            average="macro",
+            zero_division=0,
+        )
+        assert result.metrics["f1score"] == pytest.approx(expected_f1)
