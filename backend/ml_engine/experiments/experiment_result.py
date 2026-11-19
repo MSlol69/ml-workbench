@@ -10,3 +10,4 @@ class ExperimentResult:
     model_name: str
     preprocessing_name: str
     pipeline: Pipeline
+    metrics: dict[str, float]
