@@ -16,7 +16,7 @@ class Experiment:
         self.test_size = test_size
         self.random_state = random_state
         self.name = name
-        self.models = models
+        self.models= models
         self.preprocessing_configs = preprocessing_configs
 
     def split_data(self):

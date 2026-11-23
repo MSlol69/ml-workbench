@@ -16,6 +16,7 @@ from backend.ml_engine.models.model_config import ModelConfig
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 from sklearn.datasets import load_breast_cancer
 from sklearn.metrics import f1_score
+from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 
 @pytest.fixture
 def dataset() -> Dataset:
@@ -83,17 +84,6 @@ def test_experiment_structural(experiment):
     with pytest.raises(NotFittedError):
         check_is_fitted(original_model)
 
-def test_trained_pipelines_can_predict(experiment):
-    runner = ExperimentRunner(experiment)
-    results = runner.run_experiment()
-
-    _, X_test, _, y_test = experiment.split_data()
-
-    for result in results:
-        predictions = result.pipeline.predict(X_test)
-
-        assert len(predictions) == len(y_test)
-        assert set(predictions).issubset(set(y_test))
 
 def test_independent_pipelines(experiment):
     results = ExperimentRunner(experiment).run_experiment()
@@ -207,3 +197,30 @@ def test_trained_pipelines_can_predict(experiment):
             zero_division=0,
         )
         assert result.metrics["f1score"] == pytest.approx(expected_f1)
+
+def test_run_experiment_stores_regression_metrics():
+    dataset = Dataset(
+        file=io.StringIO(
+            "x,target\n"
+            "0,1\n1,3\n2,4\n3,8\n4,7\n"
+            "5,11\n6,12\n7,16\n8,15\n9,20\n"
+        ),
+        name="regression_test",
+    )
+    dataset.set_y_label("target")
+    experiment = Experiment(
+        dataset=dataset,
+        models=[ModelConfig(name="linear_regression", model=LinearRegression())],
+        test_size=0.3,
+        random_state=42,
+    )
+
+    (result,) = ExperimentRunner(experiment).run_experiment()
+    _, X_test, _, y_test = experiment.split_data()
+    predictions = result.pipeline.predict(X_test)
+
+    assert result.metrics == pytest.approx({
+        "mean_absolute_error": mean_absolute_error(y_test, predictions),
+        "root_mean_squared_error": root_mean_squared_error(y_test, predictions),
+        "r2_score": r2_score(y_test, predictions),
+    })
