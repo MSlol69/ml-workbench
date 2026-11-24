@@ -7,6 +7,9 @@ from backend.ml_engine.models.model_config import ModelConfig
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 import pandas as pd
 from backend.ml_engine.evaluation.evaluate import evaluate_models
+from common.logger import get_logger
+logger = get_logger(__name__)
+
 
 class ExperimentRunner:
     def __init__(self, experiment: Experiment):
@@ -50,6 +53,8 @@ class ExperimentRunner:
 
 
         transformer = build_pipeline(preprocessing_config, columns)
+
+
         pipeline = Pipeline([
             ("preprocessing", transformer),
             ("model", clone(model_config.model))
@@ -81,7 +86,28 @@ class ExperimentRunner:
         columns = self._get_column_types(X_train)
         for model in models:
             for preprocessing_config in preprocessing_configs:
-                results.append(self._run_combination(model, preprocessing_config, X_train, y_train, X_test, y_test, columns, model_type))
+                try:
+                    result = self._run_combination(
+                            model,
+                            preprocessing_config,
+                            X_train,
+                            y_train,
+                            X_test,
+                            y_test,
+                            columns,
+                            model_type
+                        )
+                    results.append(
+                        result
+                    )
+                except Exception:
+                    logger.exception(
+                        "Model combination failed: model=%s, preprocessing=%s",
+                        model.name,
+                        preprocessing_config.name,
+                    )
+        if not results:
+            raise RuntimeError("No successful combinations found")
         return results
 
 
