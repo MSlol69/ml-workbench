@@ -3,8 +3,9 @@
 1. [`index.html`](index.html) provides the root element and loads the JavaScript entry point.
 2. [`src/main.jsx`](src/main.jsx) attaches React to that element, renders `App` and loads the [page styles](src/styles.css).
 3. [`src/App.jsx`](src/App.jsx) owns the connection state. Its effect starts the health request and updates the message when the request finishes.
-4. [`src/api/client.js`](src/api/client.js) sends the HTTP request and checks the response. In local development, [`vite.config.js`](vite.config.js) forwards `/api` requests to FastAPI.
-5. [`src/App.test.jsx`](src/App.test.jsx) replaces the network response with predictable test data and checks what the page displays.
+4. [`src/DatasetUpload.jsx`](src/DatasetUpload.jsx) submits the chosen browser File and renders metadata, a scrollable table and the target/task selectors. React mounts fresh selectors when their dataset UUID key changes, giving a successful replacement empty selections.
+5. [`src/api/client.js`](src/api/client.js) sends health and upload requests and checks their responses. `FormData` lets the browser construct a multipart upload with its own boundary. In local development, [`vite.config.js`](vite.config.js) forwards `/api` to FastAPI.
+6. [`src/App.test.jsx`](src/App.test.jsx) and [`src/DatasetUpload.test.jsx`](src/DatasetUpload.test.jsx) replace network responses with controlled fixtures and assert what the page displays or allows the user to select.
 
 ## npm files
 

@@ -24,6 +24,12 @@ Deliver a browser-based workbench for supervised classification and regression e
 | REQ-012 | Browser workflow | A user can complete upload, target/configuration selection, training, comparison and download without using Python or the API manually. Loading, error, empty and success states are shown. |
 | REQ-013 | Experiment isolation | Results and downloaded artifacts are associated with their originating experiment/session; stale or mismatched identifiers are rejected. Do not expose one user's data to another. The initial storage model may be temporary and single-user if documented and deployment is restricted accordingly. |
 
+### F-005 acceptance criteria
+
+- **REQ-001.** A multipart POST with exactly one `file` part accepts a non-empty, comma-delimited `.csv` with UTF-8 encoding, optional BOM and a header. The API returns HTTP 201 and a UUID, safe display filename, row and column counts, ordered column names and the first ten data rows at most.
+- **REQ-001.** Uploads are limited to 10 MiB of file data, 100,000 rows, 100 columns and 1,000,000 data cells. Reject invalid encoding, missing data, blank or duplicate header labels and inconsistent row widths with actionable errors. Preview values preserve CSV text, represent empty fields as JSON null and truncate long text to 256 characters.
+- **REQ-002 / REQ-003.** The browser offers the uploaded columns and explicit classification/regression choices. Both start unset and reset on successful replacement. A failed replacement leaves the current dataset and selections available. Target validity against a submitted dataset, usable features, missing target values, split feasibility and task/model compatibility are checked when later experiment flows use the selection.
+
 ## Non-functional requirements
 
 | ID | Requirement | Acceptance criteria |

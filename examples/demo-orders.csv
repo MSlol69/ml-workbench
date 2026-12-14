@@ -1,0 +1,13 @@
+items,region,total_eur,returned
+1,North,12.50,no
+3,South,47.90,no
+2,West,28.10,yes
+5,East,82.00,no
+4,"Berlin, Mitte",61.50,no
+1,West,9.95,yes
+2,North,24.00,no
+6,South,104.20,no
+1,,15.00,yes
+4,East,58.00,no
+3,North,42.80,no
+2,West,31.30,yes

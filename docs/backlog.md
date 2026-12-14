@@ -22,7 +22,7 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 | F-002 | Stabilize existing ML engine | P0 | Planned | REQ-002–009; validate split, task type, dtype handling and no-op behavior; retain successes |
 | F-003 | FastAPI foundation and input validation | P0 | In progress | [Health endpoint slice](#f-003--fastapi-application-and-health-endpoint) complete; REQ-001–007 and REQ-013 remain for later API work |
 | F-004 | React/Vite application shell | P0 | Done | [Health status UI and frontend tooling](#f-004--reactvite-application-shell); REQ-012, NFR-002, NFR-003, NFR-004, NFR-007 |
-| F-005 | CSV upload and target selection | P0 | Planned | REQ-001–003; valid upload, preview, target and task selection, clear errors |
+| F-005 | CSV upload and target selection | P0 | Done | [F-005 acceptance criteria](requirements.md#f-005-acceptance-criteria), REQ-001–003 |
 | F-006 | Configure preprocessing and candidate models | P0 | Planned | REQ-004–006; selectable valid options and parameters |
 | F-007 | Train and compare models in the browser | P0 | Planned | REQ-007–010, 012–013; metrics, stable IDs, visible failures, table and chart |
 | F-008 | Download any trained pipeline | P0 | Planned | REQ-011, 013; selected pipeline round-trip prediction and safe artifact handling |
@@ -36,7 +36,7 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 
 ### F-003 — FastAPI application and health endpoint
 
-**Health endpoint slice: Done (NFR-002, NFR-003).** The API starts and answers an HTTP request independently of the ML engine. The broader input validation work remains open.
+**Health endpoint slice: Done (NFR-002, NFR-003).** The health handler answers an HTTP request without running an engine operation. The broader input validation work remains open.
 
 - **Contract.** `GET /api/health` returns HTTP `200` with the JSON body `{"status":"ok"}` and a JSON content type. The check confirms that the API can respond. It performs no database, network, filesystem, or ML checks. An unsupported method such as `POST` returns `405`.
 - **Layout.** `backend/app/main.py` creates the FastAPI app and mounts the router under `/api`. `backend/app/api/health.py` owns the `/health` handler and its one-field response schema. Keeping the schema with its only consumer makes it easy to find. Keep the existing empty packages until they have a concrete responsibility.
@@ -52,6 +52,11 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 - **Development and checks (NFR-003, NFR-007).** Document the local Node and Python setup. A clean frontend install uses the lockfile. Vitest covers the health states, the production build succeeds, and GitHub Actions runs both frontend checks. Verify the local Vite-to-FastAPI connection.
 - **Scope.** The health status is the only browser workflow in this slice. CSV upload and target selection are tracked in F-005.
 - **Verification.** All five Vitest cases failed against the title-only React shell and passed after the health integration. The locked install and production build succeeded. A local headless Chrome smoke test confirmed both the connected and error states with the Vite proxy. The frontend CI job is configured for pushes and pull requests. A hosted run remains to be verified.
+
+### F-005 — CSV upload and target selection
+
+- **Contract.** `POST /api/datasets` validates one UTF-8 CSV upload, retains a bounded dataset by UUID and returns its metadata and preview. The UI offers the uploaded columns and explicit classification/regression choices. Later experiment configuration owns training-time validation. See [F-005 requirements](requirements.md#f-005-acceptance-criteria) and [ADR-011](decisions.md#adr-011--local-csv-upload-and-dataset-lifetime-f-005).
+- **Verification.** The full local checks passed with 145 pytest cases, 11 Vitest cases, strict mypy and the production build. A real Chrome session through Vite and FastAPI verified the [synthetic demo CSV](../examples/demo-orders.csv), preview, both task selections, error handling and selection reset on replacement.
 
 ### F-010 — Python CI on pushes and pull requests
 

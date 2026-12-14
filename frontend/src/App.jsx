@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 
 import { checkApiHealth } from './api/client';
+import DatasetUpload from './DatasetUpload';
 
-/** Render the current API connection state and check it when the page mounts. */
+/** Render the workbench and check the API connection when the page mounts. */
 export default function App() {
   // React renders the component again whenever the connection state changes.
   const [connection, setConnection] = useState('loading');
@@ -37,6 +38,7 @@ export default function App() {
           </p>
         )}
       </section>
+      <DatasetUpload />
     </main>
   );
 }

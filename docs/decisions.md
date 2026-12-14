@@ -41,3 +41,11 @@ Export the entire fitted scikit-learn pipeline, potentially using joblib, with s
 ## ADR-010 — Validation details (Proposed)
 
 Use explicit task selection, a validated server-side model catalog, a shared holdout and explicit unsupported-input errors. Agree the precise limits, supported model list, missing-target handling, stratification and metric edge cases before implementation. These are engineering refinements to the approved MVP, not claims about existing behavior.
+
+## ADR-011 — Local CSV upload and dataset lifetime (F-005)
+
+Use the FastAPI multipart form parser with a streamed request cap of 10 MiB plus 64 KiB for multipart overhead. Count actual bytes and validate CSV structure before invoking pandas. The additional one-million-cell limit bounds the work of parsing a dense table. Use `python-multipart`, the parser required by FastAPI/Starlette for file forms.
+
+Use a process-local FIFO store with UUIDv4 identifiers. Keep up to four datasets and 64 MiB of estimated DataFrame memory, evicting the oldest only on successful insertion. Allow one upload in progress per process. Pandas deep memory accounting estimates retained table contents; it is not a process memory limit. Use one local server worker. Eviction or a server restart invalidates its IDs. UUIDs identify datasets and confer no access control.
+
+Capture preview cells during CSV validation so leading zeroes, large integers and special numeric spellings remain readable as source text. Bound header names to 128 printable characters and preview text to 256 characters per cell. Python's CSV reader also enforces its default per-field parsing limit of 131,072 characters. Keep engine parsing and dtype inference in `Dataset`. The browser retains target/task choices in React state until a successful replacement or page reload. Validate training constraints when an experiment is submitted.

@@ -11,7 +11,7 @@ Reach a credible, demonstrable portfolio MVP quickly so the owner can apply for 
 | 0 — Baseline | Controlled workflow and reproducible environment | Installable Python dependencies, verified existing pytest baseline, local Git state inspected, documentation reconciled | F-001 |
 | 1 — Engine readiness | Minimal reliable classification/regression workflow | Common holdout, safe preprocessing, metrics and failure handling verified by requirement-based tests | F-002, F-017–020 as applicable |
 | 2 — Web skeleton (complete locally) | FastAPI and React/Vite connected | Backend starts, frontend starts/builds, health check works, basic tests run | F-003, F-004 |
-| 3 — First vertical slice | CSV upload and selection | Browser uploads demo CSV, shows preview, selects valid target/task and handles invalid input | F-005 |
+| 3 — First vertical slice (complete locally) | CSV upload and selection | Browser uploads demo CSV, shows preview, selects target/task and handles invalid input | F-005 |
 | 4 — Training configuration | User controls models and preprocessing | Valid configurations can be submitted through the UI; unsupported values rejected | F-006 |
 | 5 — Comparison | End-to-end model training | Multiple candidates evaluated on shared split; table/chart shows metrics and failures with stable IDs | F-007 |
 | 6 — Export | Full functional MVP | Any successful fitted pipeline can be downloaded and reloaded in a trusted compatible environment | F-008 |
@@ -28,6 +28,6 @@ A clean checkout can be set up and launched by following the README. A user can 
 
 A public demo is a separate release decision; a local demonstration and screenshots are acceptable while hosting safety and costs are unresolved. Do not delay applications solely for deferred scope. Be explicit about what is implemented versus planned in application materials.
 
-## Next implementation task (phase 3)
+## Next implementation task (phase 4)
 
-F-005 adds the first browser-facing CSV workflow. Define the upload limits and response schema, then verify upload validation, preview and target/task selection through the API and UI.
+F-006 adds model and preprocessing selection and validates supported settings against an API catalog. F-005 already provides CSV upload, preview and local target/task selection.
