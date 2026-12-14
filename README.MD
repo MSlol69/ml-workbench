@@ -4,7 +4,7 @@ ML Workbench is a Python-based machine learning project being developed into a w
 
 ## Project status
 
-**In development — ML engine prototype.** The current repository contains the core Python components for dataset handling, preprocessing, training and evaluation. The web API, React frontend and model download are planned; they are not yet available as a complete application.
+**In development — ML engine and initial API.** The Python engine handles datasets, preprocessing, training and evaluation. The FastAPI application exposes `GET /api/health`. Dataset upload, browser training and model download are planned.
 
 ### Existing engine capabilities
 
@@ -23,11 +23,30 @@ ML Workbench is a Python-based machine learning project being developed into a w
 
 ## Technology
 
-Python, pandas, scikit-learn and pytest form the current engine/tooling. FastAPI and React (JavaScript, Vite, Node.js/npm) are the approved target web stack. Vitest, GitHub Actions and Docker are planned. MySQL and advanced hyperparameter optimization are deferred until the core workflow is demonstrable.
+The engine uses Python, pandas and scikit-learn. The API uses FastAPI and Uvicorn, with pytest and HTTPX for testing. The planned frontend uses React, JavaScript and Vite. Vitest, GitHub Actions and Docker are planned. MySQL and advanced hyperparameter optimization are deferred until the core workflow is demonstrable.
 
 ## Development
 
-The repository is undergoing setup and integration work. Verified dependency declarations, installation instructions and launch commands will be added when the environment and web application are implemented. If the existing Python environment is configured, run `python -m pytest` from the repository root to execute the available test suite. This command has not been re-run as part of this documentation update.
+From the repository root, install the Python dependencies and run the test suite. The setup was verified on Windows with Python 3.12.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pytest
+```
+
+Start the API from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+```
+
+From a second PowerShell terminal, call the health endpoint. Expect HTTP `200` and `{"status":"ok"}`.
+
+```powershell
+Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:8000/api/health |
+    Select-Object StatusCode, Content
+```
 
 The project uses AI-assisted development with requirement-based tests, explicit scope and human review. See [AGENTS.md](AGENTS.md) for the development workflow.
 
@@ -41,4 +60,4 @@ The project uses AI-assisted development with requirement-based tests, explicit 
 - [Architecture decisions](docs/decisions.md)
 - [Future database design](docs/database_design.md)
 
-Demo screenshots, a runnable setup, test status and a public demo link will be added when verified. Only synthetic or appropriately licensed demonstration datasets should be published.
+Demo screenshots and a public demo link are planned. Only synthetic or appropriately licensed demonstration datasets should be published.

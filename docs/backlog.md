@@ -20,7 +20,7 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 | --- | --- | --- | --- | --- |
 | F-001 | Establish controlled AI-assisted workflow and environment | P0 | In progress | NFR-001, 003, 008; docs, dependency setup and verified test baseline |
 | F-002 | Stabilize existing ML engine | P0 | Planned | REQ-002–009; validate split, task type, dtype handling and no-op behavior; retain successes |
-| F-003 | FastAPI foundation and input validation | P0 | Planned | REQ-001–007, 013; health check, validated contracts and supported catalog |
+| F-003 | FastAPI foundation and input validation | P0 | In progress | [Health endpoint slice](#f-003--fastapi-application-and-health-endpoint) complete; REQ-001–007 and REQ-013 remain for later API work |
 | F-004 | React/Vite application shell | P0 | Planned | REQ-012, NFR-002, 004; development/build setup and API connection |
 | F-005 | CSV upload and target selection | P0 | Planned | REQ-001–003; valid upload, preview, target and task selection, clear errors |
 | F-006 | Configure preprocessing and candidate models | P0 | Planned | REQ-004–006; selectable valid options and parameters |
@@ -33,6 +33,18 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 | F-013 | Grid search / hyperparameter optimization | P1 | Deferred | REQ-015; training-only tuning, separate holdout, bounded search |
 | F-014 | Experiment history and persistence | P2 | Deferred | REQ-016; ownership, retrieval, deletion, retention |
 | F-015 | Advanced ML visualizations, e.g. SHAP | TBD | Proposed | Example idea from planning, not approved for implementation; assess value, model compatibility and compute cost first |
+
+### F-003 — FastAPI application and health endpoint
+
+**Health endpoint slice: Done (NFR-002, NFR-003).** The API starts and answers an HTTP request independently of the ML engine. The broader input validation work remains open.
+
+- **Contract.** `GET /api/health` returns HTTP `200` with the JSON body `{"status":"ok"}` and a JSON content type. The check confirms that the API can respond. It performs no database, network, filesystem, or ML checks. An unsupported method such as `POST` returns `405`.
+- **Layout.** `backend/app/main.py` creates the FastAPI app and mounts the router under `/api`. `backend/app/api/health.py` owns the `/health` handler and its one-field response schema. Keeping the schema with its only consumer makes it easy to find. Keep the existing empty packages until they have a concrete responsibility.
+- **Dependencies (NFR-001).** Declare compatible versions of FastAPI, Uvicorn, and HTTPX in `requirements.txt`. FastAPI provides the app, Uvicorn serves it locally, and HTTPX is required by FastAPI's `TestClient`. Verify installation in a clean Python environment.
+- **Tests first.** Run the existing Python suite to record the ML baseline. Add `tests/backend/test_health.py` to check the contract through FastAPI's in-process `TestClient` and confirm that the tests fail before the handler exists. After implementation, run the focused tests and the full Python suite. The existing ML tests must still pass. Start `backend.app.main:app` locally with Uvicorn and make a real HTTP request to the endpoint.
+- **Documentation and reporting (NFR-008).** Update `docs/project_status.md` with the observed results and this backlog entry with its completion status and evidence. Update `docs/requirements.md` if the accepted behavior changes or needs clarification. Record the verified launch and smoke-test commands in the README. Deliver the mandatory change report from `AGENTS.md`, including per-file line counts, actual verification results, decisions, and remaining limitations.
+- **Later API work.** Dataset uploads, request validation, the model catalog, and React integration remain separate slices. The health endpoint does not require CORS configuration or a service layer.
+- **Completion evidence.** Both endpoint tests failed with `404` before the router was registered and passed afterward. A fresh Windows Python 3.12 installation passed `pip check` and all 121 tests, including the 119 existing tests. The Uvicorn smoke test returned HTTP `200` with the expected JSON body and confirmed the OpenAPI contract.
 
 ## Migrated items from the previous README
 

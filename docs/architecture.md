@@ -1,6 +1,6 @@
 # System architecture
 
-Status: target architecture approved in principle; only the ML engine is present in the inspected repository. See [project status](project_status.md) for the current implementation and [decisions](decisions.md) for the rationale.
+Status: the Python ML engine and initial FastAPI health endpoint are implemented. See [project status](project_status.md) for verification and [decisions](decisions.md) for the rationale.
 
 ## Logical architecture
 
@@ -37,9 +37,10 @@ Node.js is the frontend development/build runtime; npm manages frontend dependen
 | `backend/ml_engine/experiments/` | Experiment definition, split, fit, predictions and results | Existing |
 | `backend/ml_engine/evaluation/` | Metrics and comparison sorting | Existing |
 | `common/logger.py` | Shared logging utilities | Existing |
-| `backend/app/` | FastAPI entrypoint, routes, schemas and orchestration | Planned; entrypoint placeholder |
+| `backend/app/main.py` | Create the FastAPI app and mount API routes | Existing |
+| `backend/app/api/health.py` | Health endpoint and response schema | Existing |
 | `frontend/` | React components, UI state and API client | Planned; Python placeholders to review |
-| Python test directories | pytest unit and API/integration tests | Existing tests reported; inspect local layout |
+| `tests/backend/` | pytest coverage for the ML engine and HTTP health contract | Existing |
 | `frontend/src/` | React application and co-located or dedicated UI tests | Planned |
 | `docs/` | Requirements, decisions, status, roadmap and backlog | Documentation baseline |
 
@@ -53,13 +54,13 @@ Do not delete the previous frontend placeholders until the owner has reviewed th
 4. The API returns JSON-safe result metadata, metrics and failure information. The UI displays sortable tables and charts. Fitted Python objects remain server-side.
 5. On explicit user selection, the server resolves the experiment and result identifiers, serializes the fitted pipeline and returns an artifact download with appropriate metadata and warnings. Sorting does not affect the result identity.
 
-## Proposed API boundaries
+## API boundaries
 
-These routes are illustrative, not implemented or frozen contracts. Final schemas, error status codes and resource limits should be agreed in the implementation task and covered by tests. A small synchronous training route is sufficient for a bounded local demo; do not introduce a queue before justified. For longer runs, consider a job API separately.
+The health endpoint is implemented. The remaining interfaces in the table are proposals. Final schemas, error status codes and resource limits should be agreed in each implementation task and covered by tests. A small synchronous training route is sufficient for a bounded local demo; do not introduce a queue before justified. For longer runs, consider a job API separately.
 
-| Operation | Suggested interface | Response |
+| Operation | Interface | Response |
 | --- | --- | --- |
-| Health | `GET /api/health` | Health status |
+| Health | `GET /api/health` | HTTP `200` with `{"status":"ok"}` when the API process responds |
 | Upload | `POST /api/datasets` | Dataset ID, columns, preview |
 | Catalog | `GET /api/options` | Supported models, parameters, preprocessing |
 | Train | `POST /api/experiments` | Experiment ID, results and failed combinations |
