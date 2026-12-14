@@ -15,7 +15,7 @@ from backend.ml_engine.experiments.experiment_result import ExperimentResult
 # Fixtures and helpers
 # --------------------------------------------------
 
-def make_result(model_name, preprocessing_name, metrics):
+def make_result(model_name: str, preprocessing_name: str, metrics: dict[str, float]) -> ExperimentResult:
     """Build a result with an inspection-only pipeline for comparison tests.
 
     Args:
@@ -35,7 +35,7 @@ def make_result(model_name, preprocessing_name, metrics):
 
 
 @pytest.fixture
-def classification_results():
+def classification_results() -> list[ExperimentResult]:
     """Provide three classification candidates with different metric rankings.
 
     Returns:
@@ -76,7 +76,7 @@ def classification_results():
 
 
 @pytest.fixture
-def regression_results():
+def regression_results() -> list[ExperimentResult]:
     """Provide three regression candidates with different metric rankings.
 
     Returns:
@@ -114,7 +114,7 @@ def regression_results():
 
 
 @pytest.fixture
-def classification_df(classification_results):
+def classification_df(classification_results: list[ExperimentResult]) -> pd.DataFrame:
     """Convert the classification fixture into comparison rows.
 
     Args:
@@ -127,7 +127,7 @@ def classification_df(classification_results):
 
 
 @pytest.fixture
-def regression_df(regression_results):
+def regression_df(regression_results: list[ExperimentResult]) -> pd.DataFrame:
     """Convert the regression fixture into comparison rows.
 
     Args:
@@ -143,7 +143,7 @@ def regression_df(regression_results):
 # DataFrame creation
 # --------------------------------------------------
 
-def test_create_classification_dataframe(classification_df):
+def test_create_classification_dataframe(classification_df: pd.DataFrame) -> None:
     """Verify the expected schema and candidate labels for classification results.
 
     Args:
@@ -176,7 +176,7 @@ def test_create_classification_dataframe(classification_df):
     ]
 
 
-def test_create_regression_dataframe(regression_df):
+def test_create_regression_dataframe(regression_df: pd.DataFrame) -> None:
     """Verify the expected schema and candidate labels for regression results.
 
     Args:
@@ -197,8 +197,8 @@ def test_create_regression_dataframe(regression_df):
 
 
 def test_dataframe_preserves_metric_values(
-    classification_results, classification_df
-):
+    classification_results: list[ExperimentResult], classification_df: pd.DataFrame
+) -> None:
     """Verify that each row preserves the source result's metric values.
 
     Args:
@@ -217,8 +217,8 @@ def test_dataframe_preserves_metric_values(
 
 
 def test_dataframe_initially_preserves_result_order(
-    classification_df,
-):
+    classification_df: pd.DataFrame,
+) -> None:
     # The function must not automatically rank the results.
     """Verify that initial row order follows the input candidates.
 
@@ -233,17 +233,17 @@ def test_dataframe_initially_preserves_result_order(
 
 
 @pytest.mark.parametrize("invalid_results", [None, []])
-def test_create_dataframe_rejects_empty_results(invalid_results):
+def test_create_dataframe_rejects_empty_results(invalid_results: list[ExperimentResult] | None) -> None:
     """Verify that None and an empty collection are rejected.
 
     Args:
         invalid_results: Missing or empty result collection supplied by parametrization.
     """
     with pytest.raises(ValueError, match="No results"):
-        create_comparison_dataframe(invalid_results)
+        create_comparison_dataframe(invalid_results)  # type: ignore[arg-type]
 
 
-def test_create_dataframe_with_single_result(classification_results):
+def test_create_dataframe_with_single_result(classification_results: list[ExperimentResult]) -> None:
     """Verify that a single result receives index zero as its result ID.
 
     Args:
@@ -257,7 +257,7 @@ def test_create_dataframe_with_single_result(classification_results):
     assert df.iloc[0]["accuracy"] == pytest.approx(0.79)
 
 
-def test_duplicate_model_names_have_unique_ids():
+def test_duplicate_model_names_have_unique_ids() -> None:
     """Verify that duplicate model labels still receive distinct result IDs."""
     results = [
         make_result("SVM", "standard", {"accuracy": 0.8}),
@@ -271,7 +271,7 @@ def test_duplicate_model_names_have_unique_ids():
     assert df["model_name"].tolist() == ["SVM", "SVM"]
 
 
-def test_creation_does_not_modify_results(classification_results):
+def test_creation_does_not_modify_results(classification_results: list[ExperimentResult]) -> None:
     """Verify that creating a comparison does not mutate the source results.
 
     Args:
@@ -307,8 +307,8 @@ def test_creation_does_not_modify_results(classification_results):
     ],
 )
 def test_classification_sort_descending(
-    classification_df, sort_by, expected_order
-):
+    classification_df: pd.DataFrame, sort_by: str, expected_order: list[int]
+) -> None:
     """Verify that higher classification scores appear first.
 
     Args:
@@ -322,7 +322,7 @@ def test_classification_sort_descending(
     assert sorted_df[sort_by].is_monotonic_decreasing
 
 
-def test_r2_score_sort_descending(regression_df):
+def test_r2_score_sort_descending(regression_df: pd.DataFrame) -> None:
     """Verify that higher R-squared scores appear first.
 
     Args:
@@ -348,8 +348,8 @@ def test_r2_score_sort_descending(regression_df):
     ],
 )
 def test_regression_sort_ascending(
-    regression_df, sort_by, expected_order
-):
+    regression_df: pd.DataFrame, sort_by: str, expected_order: list[int]
+) -> None:
     """Verify that lower regression errors appear first.
 
     Args:
@@ -371,14 +371,14 @@ def test_regression_sort_ascending(
     "invalid_df",
     [None, "not a dataframe", 42, [], {}],
 )
-def test_sort_rejects_invalid_dataframe(invalid_df):
+def test_sort_rejects_invalid_dataframe(invalid_df: object) -> None:
     """Verify that sorting rejects an input that is not a data frame.
 
     Args:
         invalid_df: Input that does not represent a data frame.
     """
     with pytest.raises(TypeError, match="df must be a dataframe"):
-        sort_comparison_dataframe(invalid_df, "accuracy")
+        sort_comparison_dataframe(invalid_df, "accuracy")  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize(
@@ -391,8 +391,8 @@ def test_sort_rejects_invalid_dataframe(invalid_df):
     ],
 )
 def test_sort_rejects_missing_columns(
-    classification_df, invalid_metric
-):
+    classification_df: pd.DataFrame, invalid_metric: str
+) -> None:
     """Verify that sorting rejects a metric absent from the table.
 
     Args:
@@ -412,8 +412,8 @@ def test_sort_rejects_missing_columns(
     ],
 )
 def test_sort_rejects_non_metric_columns(
-    classification_df, invalid_metric
-):
+    classification_df: pd.DataFrame, invalid_metric: str
+) -> None:
     """Verify that an existing non-metric column cannot be used for ranking.
 
     Args:
@@ -431,7 +431,7 @@ def test_sort_rejects_non_metric_columns(
 # Immutability and repeated sorting
 # --------------------------------------------------
 
-def test_sort_does_not_modify_original_dataframe(classification_df):
+def test_sort_does_not_modify_original_dataframe(classification_df: pd.DataFrame) -> None:
     """Verify that sorting leaves the original comparison data frame unchanged.
 
     Args:
@@ -448,8 +448,8 @@ def test_sort_does_not_modify_original_dataframe(classification_df):
 
 
 def test_sort_multiple_times_using_original_dataframe(
-    classification_df,
-):
+    classification_df: pd.DataFrame,
+) -> None:
     """Verify that independent sorts can reuse the same original data frame.
 
     Args:
@@ -475,7 +475,7 @@ def test_sort_multiple_times_using_original_dataframe(
 # Result selection
 # --------------------------------------------------
 
-def test_result_ids_preserved_after_sorting(classification_df):
+def test_result_ids_preserved_after_sorting(classification_df: pd.DataFrame) -> None:
     """Verify that reordering rows preserves the original result IDs.
 
     Args:
@@ -490,8 +490,8 @@ def test_result_ids_preserved_after_sorting(classification_df):
 
 
 def test_retrieve_original_pipeline_after_sorting(
-    classification_results, classification_df
-):
+    classification_results: list[ExperimentResult], classification_df: pd.DataFrame
+) -> None:
     """Verify that an ID still resolves to its original pipeline after sorting.
 
     Args:
@@ -511,8 +511,8 @@ def test_retrieve_original_pipeline_after_sorting(
 
 
 def test_each_result_can_be_selected(
-    classification_results, classification_df
-):
+    classification_results: list[ExperimentResult], classification_df: pd.DataFrame
+) -> None:
     """Verify that every sorted row can be mapped to its original result.
 
     Args:

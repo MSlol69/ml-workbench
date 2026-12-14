@@ -1,9 +1,17 @@
+from collections.abc import Callable, Mapping
+from typing import TypeVar
+
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 from .options import NUMERICAL_SCALER, MISSING_NUMERICAL_VALUES, MISSING_CATEGORICAL_VALUES, CATEGORICAL_ENCODING
 
-def create_transformer(option: str | None, mapping: dict):
+Transformer = TypeVar("Transformer")
+
+
+def create_transformer(
+    option: str | None, mapping: Mapping[str | None, Callable[[], Transformer] | None]
+) -> Transformer | None:
     """Instantiate the transformer registered for an option.
 
     Args:
@@ -22,7 +30,7 @@ def create_transformer(option: str | None, mapping: dict):
     factory = mapping[option]
     return factory() if factory is not None else None
 
-def build_pipeline(config: PreprocessingConfig, columns: dict)->ColumnTransformer:
+def build_pipeline(config: PreprocessingConfig, columns: object) -> ColumnTransformer:
     """Build separate numeric and categorical pipelines for the requested columns.
 
     Args:

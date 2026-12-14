@@ -1,9 +1,12 @@
 import io
+from typing import NoReturn
 
 import pandas as pd
+from sklearn.compose import ColumnTransformer
 from sklearn.linear_model import LogisticRegression, LinearRegression
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.svm import SVC
+from sklearn.utils import Bunch
 from sklearn.utils.validation import check_is_fitted
 from sklearn.exceptions import NotFittedError
 from backend.ml_engine.datasets.dataset import Dataset
@@ -13,6 +16,7 @@ from backend.ml_engine.experiments.experiment_runner import ExperimentRunner
 import pytest
 from backend.ml_engine.models.model_config import ModelConfig
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
+from backend.ml_engine.preprocessing.pipeline_builder import build_pipeline
 from sklearn.datasets import load_breast_cancer
 from sklearn.metrics import f1_score
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
@@ -28,6 +32,7 @@ def dataset() -> Dataset:
         The dataset with its target selected.
     """
     data = load_breast_cancer(as_frame=True)
+    assert isinstance(data, Bunch)
     df = data.frame
     csv_file = io.StringIO(df.to_csv(index=False))
     csv_file.seek(0)
@@ -63,7 +68,9 @@ def preprocessing_configs() -> list[PreprocessingConfig]:
     return [config_one, config_two]
 
 @pytest.fixture
-def experiment(models, preprocessing_configs, dataset):
+def experiment(
+    models: list[ModelConfig], preprocessing_configs: list[PreprocessingConfig], dataset: Dataset
+) -> Experiment:
     """Build a runner-ready experiment with deterministic split settings.
 
     Args:
@@ -81,7 +88,7 @@ def experiment(models, preprocessing_configs, dataset):
                       preprocessing_configs=preprocessing_configs,
                       dataset=dataset)
 
-def test_experiment_structural(experiment):
+def test_experiment_structural(experiment: Experiment) -> None:
     """Verify that the runner returns fitted results for every candidate combination.
 
     Args:
@@ -114,7 +121,7 @@ def test_experiment_structural(experiment):
         check_is_fitted(original_model)
 
 
-def test_independent_pipelines(experiment):
+def test_independent_pipelines(experiment: Experiment) -> None:
     """Verify that each result owns a distinct pipeline.
 
     Args:
@@ -133,7 +140,7 @@ def test_independent_pipelines(experiment):
     assert len({id(m) for m in models}) == len(models)
     assert len({id(p) for p in preprocessors}) == len(preprocessors)
 
-def test_get_column_types():
+def test_get_column_types() -> None:
     """Verify that numeric, string, category, and boolean features are grouped correctly."""
     X = pd.DataFrame({
         "age": [20, 30, 40],
@@ -170,8 +177,8 @@ def test_get_column_types():
     ],
 )
 def test_get_column_types_unsupported(
-    column_name, values
-):
+    column_name: str, values: pd.DatetimeIndex | pd.TimedeltaIndex
+) -> None:
     """Verify that an unsupported dtype is reported by its column name.
 
     Args:
@@ -192,7 +199,7 @@ def test_get_column_types_unsupported(
     assert column_name in str(exc_info.value)
 
 
-def test_get_column_types_multiple_unsupported():
+def test_get_column_types_multiple_unsupported() -> None:
     """Verify that the error identifies every unsupported column."""
     X = pd.DataFrame({
         "age": [20, 30, 40],
@@ -216,7 +223,7 @@ def test_get_column_types_multiple_unsupported():
     assert "employed" not in error_message
 
 
-def test_experiment_does_not_modify_dataset(experiment):
+def test_experiment_does_not_modify_dataset(experiment: Experiment) -> None:
     """Verify that training leaves the dataset's source frame intact.
 
     Args:
@@ -241,16 +248,16 @@ def test_experiment_does_not_modify_dataset(experiment):
         LogisticRegression(max_iter=1000)
     ]
 )
-def test_invalid_experiment_type(invalid_type):
+def test_invalid_experiment_type(invalid_type: object) -> None:
     """Verify that constructing a runner requires an Experiment instance.
 
     Args:
         invalid_type: Object passed in place of an Experiment.
     """
     with pytest.raises(TypeError):
-        ExperimentRunner(invalid_type)
+        ExperimentRunner(invalid_type)  # type: ignore[arg-type]
 
-def test_no_models(experiment):
+def test_no_models(experiment: Experiment) -> None:
     """Verify that running an experiment without models raises a validation error.
 
     Args:
@@ -260,7 +267,7 @@ def test_no_models(experiment):
     with pytest.raises(ValueError):
         ExperimentRunner(experiment).run_experiment()
 
-def test_no_preprocessing_config(experiment):
+def test_no_preprocessing_config(experiment: Experiment) -> None:
     """Verify that an experiment with no preprocessing configuration uses the default.
 
     Args:
@@ -285,7 +292,7 @@ def test_no_preprocessing_config(experiment):
     for result in results:
         check_is_fitted(result.pipeline)
 
-def test_model_type(experiment):
+def test_model_type(experiment: Experiment) -> None:
     """Verify that the reported task follows the estimators in the experiment.
 
     Args:
@@ -298,7 +305,7 @@ def test_model_type(experiment):
     with pytest.raises(TypeError):
         runner.check_model_type()
 
-def test_run_experiment_rejects_mixed_model_types(experiment):
+def test_run_experiment_rejects_mixed_model_types(experiment: Experiment) -> None:
     """Verify that the run rejects mixed classifier and regressor candidates.
 
     Args:
@@ -312,7 +319,7 @@ def test_run_experiment_rejects_mixed_model_types(experiment):
 
 
 
-def test_trained_pipelines_can_predict(experiment):
+def test_trained_pipelines_can_predict(experiment: Experiment) -> None:
     """Verify that trained pipelines predict on the holdout and report the expected F1.
 
     Args:
@@ -335,7 +342,7 @@ def test_trained_pipelines_can_predict(experiment):
         )
         assert result.metrics["f1score"] == pytest.approx(expected_f1)
 
-def test_run_experiment_stores_regression_metrics():
+def test_run_experiment_stores_regression_metrics() -> None:
     """Verify that the regression result records the expected holdout metrics."""
     dataset = Dataset(
         file=io.StringIO(
@@ -367,7 +374,9 @@ def test_run_experiment_stores_regression_metrics():
     # ExperimentRunner failure handling
     # --------------------------------------------------
 
-    def make_mock_result(model, preprocessing_config):
+    def make_mock_result(
+        model: ModelConfig, preprocessing_config: PreprocessingConfig
+    ) -> ExperimentResult:
         """Create a synthetic result without fitting the model.
 
         Args:
@@ -393,8 +402,8 @@ def test_run_experiment_stores_regression_metrics():
         ],
     )
     def test_failed_combination_does_not_stop_experiment(
-            experiment, monkeypatch, caplog, failed_pair
-    ):
+            experiment: Experiment, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, failed_pair: tuple[str, str]
+    ) -> None:
         """Verify that a failed combination is logged and skipped while later combinations run.
 
         Args:
@@ -406,7 +415,9 @@ def test_run_experiment_stores_regression_metrics():
         runner = ExperimentRunner(experiment)
         attempted = []
 
-        def fake_run_combination(model, preprocessing_config, *args):
+        def fake_run_combination(
+            model: ModelConfig, preprocessing_config: PreprocessingConfig, *args: object
+        ) -> ExperimentResult:
             """Record candidate attempts and simulate failure for the selected pair.
 
             Args:
@@ -469,8 +480,8 @@ def test_run_experiment_stores_regression_metrics():
         assert failure_logs[0].exc_info is not None
 
     def test_all_combinations_fail(
-            experiment, monkeypatch, caplog
-    ):
+            experiment: Experiment, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Verify that the runner logs every failure before reporting that no candidate succeeded.
 
         Args:
@@ -481,7 +492,9 @@ def test_run_experiment_stores_regression_metrics():
         runner = ExperimentRunner(experiment)
         attempted = []
 
-        def always_fail(model, preprocessing_config, *args):
+        def always_fail(
+            model: ModelConfig, preprocessing_config: PreprocessingConfig, *args: object
+        ) -> None:
             """Record a candidate attempt and force it to fail.
 
             Args:
@@ -524,8 +537,8 @@ def test_run_experiment_stores_regression_metrics():
         )
 
     def test_real_model_fitting_failure_is_skipped(
-            experiment, caplog
-    ):
+            experiment: Experiment, caplog: pytest.LogCaptureFixture
+    ) -> None:
         """Verify that a real fit failure leaves the valid model's fitted result available.
 
         Args:
@@ -568,8 +581,8 @@ def test_run_experiment_stores_regression_metrics():
         )
 
 def test_pipeline_construction_failure_is_skipped(
-        experiment, monkeypatch, caplog
-):
+        experiment: Experiment, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
     """Verify that failing to build one preprocessing pipeline leaves other results available.
 
     Args:
@@ -584,9 +597,9 @@ def test_pipeline_construction_failure_is_skipped(
         )
     ]
 
-    original_build_pipeline = runner_module.build_pipeline
-
-    def patched_build_pipeline(config, columns):
+    def patched_build_pipeline(
+        config: PreprocessingConfig, columns: dict[str, list[str]]
+    ) -> ColumnTransformer:
         """Fail construction for the first configuration and delegate the other configuration.
 
         Args:
@@ -602,7 +615,7 @@ def test_pipeline_construction_failure_is_skipped(
         if config.name == "config_one":
             raise ValueError("Simulated pipeline construction failure")
 
-        return original_build_pipeline(config, columns)
+        return build_pipeline(config, columns)
 
     monkeypatch.setattr(
         runner_module,
@@ -627,8 +640,8 @@ def test_pipeline_construction_failure_is_skipped(
     )
 
 def test_invalid_experiment_setup_is_not_suppressed(
-        experiment, monkeypatch
-):
+        experiment: Experiment, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Verify that split failures propagate as experiment-level errors.
 
     Args:
@@ -637,7 +650,7 @@ def test_invalid_experiment_setup_is_not_suppressed(
     """
     runner = ExperimentRunner(experiment)
 
-    def broken_split():
+    def broken_split() -> NoReturn:
         """Simulate failure before any model combination can run.
 
         Raises:

@@ -3,7 +3,7 @@ from backend.ml_engine.datasets.dataset import Dataset
 import pytest
 
 @pytest.fixture
-def dataset():
+def dataset() -> Dataset:
     """Create a dataset from an in-memory CSV fixture.
 
     Returns:
@@ -17,7 +17,7 @@ def dataset():
 
     return Dataset(csv_file, name="test_dataset")
 
-def test_dataset_loads_csv(dataset):
+def test_dataset_loads_csv(dataset: Dataset) -> None:
     """Verify that the CSV loads with the expected columns and data.
 
     Args:
@@ -26,7 +26,7 @@ def test_dataset_loads_csv(dataset):
     assert dataset.data.shape == (2, 2)
     assert dataset.columns == ["age", "income"]
 
-def test_set_valid_y_label(dataset):
+def test_set_valid_y_label(dataset: Dataset) -> None:
     """Verify that selecting an existing column stores its name.
 
     Args:
@@ -35,7 +35,7 @@ def test_set_valid_y_label(dataset):
     dataset.set_y_label("age")
     assert dataset.y_label == "age"
 
-def test_set_invalid_y_label(dataset):
+def test_set_invalid_y_label(dataset: Dataset) -> None:
     """Verify that selecting an unknown column raises a validation error.
 
     Args:
@@ -44,7 +44,7 @@ def test_set_invalid_y_label(dataset):
     with pytest.raises(ValueError):
         dataset.set_y_label("nonexistent")
 
-def test_get_features_target(dataset):
+def test_get_features_target(dataset: Dataset) -> None:
     """Verify that features exclude the target and that the target values are preserved.
 
     Args:
@@ -57,7 +57,7 @@ def test_get_features_target(dataset):
     # Extracting features must leave the target available in the source data.
     assert "age" in dataset.data.columns
 
-def test_get_features_target_without_label(dataset):
+def test_get_features_target_without_label(dataset: Dataset) -> None:
     """Verify that feature extraction requires a selected target.
 
     Args:

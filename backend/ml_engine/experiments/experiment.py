@@ -1,3 +1,4 @@
+import pandas as pd
 from sklearn.model_selection import train_test_split
 from backend.ml_engine.datasets.dataset import Dataset
 from backend.ml_engine.models.model_config import ModelConfig
@@ -21,7 +22,7 @@ class Experiment:
                  test_size: float=0.2,
                  random_state: int=42,
                  models: list[ModelConfig] | None=None,
-                 preprocessing_configs: list[PreprocessingConfig] | None=None,):
+                 preprocessing_configs: list[PreprocessingConfig] | None=None,) -> None:
         """Store the dataset, split settings, and optional candidate lists.
 
         Args:
@@ -42,7 +43,7 @@ class Experiment:
         self.models= models
         self.preprocessing_configs = preprocessing_configs
 
-    def split_data(self):
+    def split_data(self) -> list[pd.DataFrame | pd.Series]:
         """Split features and the selected target into training and holdout partitions.
 
         Returns:

@@ -9,7 +9,7 @@ import pytest
 
 
 @pytest.fixture
-def config():
+def config() -> PreprocessingConfig:
     """Provide numerical scaling and mean imputation options for pipeline tests.
 
     Returns:
@@ -21,7 +21,7 @@ def config():
                                missing_categorical_values=None,
                                categorical_encoding=None)
 @pytest.fixture
-def columns():
+def columns() -> dict[str, list[str]]:
     """Provide feature names grouped by numeric and categorical dtype.
 
     Returns:
@@ -30,7 +30,7 @@ def columns():
     return {"numerical": ["age", "height", "weight"],
             "categorical": ["degree"],}
 
-def test_build_pipeline(config: PreprocessingConfig, columns:dict):
+def test_build_pipeline(config: PreprocessingConfig, columns:dict[str, list[str]]) -> None:
     """Verify that the generated transformer reflects the requested options.
 
     Args:
@@ -45,7 +45,7 @@ def test_build_pipeline(config: PreprocessingConfig, columns:dict):
     assert params["categorical__encoder"] is None
     assert params["categorical__imputer"] is None
 
-def test_numerical_preprocessing(config: PreprocessingConfig):
+def test_numerical_preprocessing(config: PreprocessingConfig) -> None:
     """Verify that the numerical pipeline standardizes the expected feature values.
 
     Args:
@@ -73,7 +73,7 @@ def test_numerical_preprocessing(config: PreprocessingConfig):
 
 
 
-def test_missing_values():
+def test_missing_values() -> None:
     """Verify mean imputation for numeric input and constant imputation for categories."""
     config = PreprocessingConfig(name="test_config",
                                  numerical_scaler=None,
@@ -94,7 +94,7 @@ def test_missing_values():
     assert result[2, 2] == "Missing"
     assert result[3, 2] == "Missing"
 
-def test_categorical_preprocessing():
+def test_categorical_preprocessing() -> None:
     """Verify that categorical values transform into their expected one-hot columns."""
     config = PreprocessingConfig(name="test_config",
                                  numerical_scaler=None,
@@ -126,7 +126,7 @@ def test_categorical_preprocessing():
     "age",
     ["age", "height"],
 ])
-def test_invalid_columns_type(config, invalid_columns):
+def test_invalid_columns_type(config: PreprocessingConfig, invalid_columns: object) -> None:
     """Verify that column groups must be provided as a dictionary.
 
     Args:
@@ -143,7 +143,7 @@ def test_invalid_columns_type(config, invalid_columns):
     {"numerical": []},
     {"categorical": []},
 ])
-def test_missing_column_keys(config, invalid_columns):
+def test_missing_column_keys(config: PreprocessingConfig, invalid_columns: object) -> None:
     """Verify that the dictionary must name both feature groups.
 
     Args:
@@ -160,7 +160,7 @@ def test_missing_column_keys(config, invalid_columns):
     {"numerical": None, "categorical": []},
     {"numerical": [], "categorical": 42},
 ])
-def test_invalid_column_value_types(config, invalid_columns):
+def test_invalid_column_value_types(config: PreprocessingConfig, invalid_columns: object) -> None:
     """Verify that each named feature group must be a list.
 
     Args:
@@ -172,7 +172,7 @@ def test_invalid_column_value_types(config, invalid_columns):
 
 
 
-def test_transform_uses_training_statistics():
+def test_transform_uses_training_statistics() -> None:
     """Verify that transforming held-out values uses statistics from the training rows."""
     config = PreprocessingConfig(
         name="scaling_test",
@@ -208,8 +208,8 @@ def test_transform_uses_training_statistics():
 
 
 def test_build_pipeline_creates_independent_transformers(
-    config, columns
-):
+    config: PreprocessingConfig, columns: dict[str, list[str]]
+) -> None:
     """Verify that each pipeline has its own transformer objects.
 
     Args:

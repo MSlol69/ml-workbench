@@ -22,10 +22,17 @@ Documentation snapshot: 2026-12-14. The API and test results below are based on 
 - **API.** `backend/app/main.py` mounts the health router at `/api`. A local Uvicorn server returned HTTP `200` and `{"status":"ok"}` for `GET /api/health`. The generated OpenAPI document includes the route and response schema.
 - **Tests.** All 119 existing Python tests passed before implementation. The full suite passed in a fresh environment with 121 tests, including the two new health contract tests. The clean run reported deprecation warnings for the HTTPX test client and an OpenTelemetry import, plus the existing logistic regression convergence warning.
 - **Setup.** A clean install from `requirements.txt` and `pip check` succeeded. The README documents the local API launch and health request.
+- **Continuous integration.** `.github/workflows/ci.yml` runs `pip check`, the full pytest suite, and mypy on pushes and pull requests using Windows and Python 3.12. The commands passed locally in a clean environment. A hosted run remains to be verified once the workflow is on GitHub.
+
+## Typing debt
+
+F-022 reduced the repository-wide strict mypy audit from 191 findings to five. The remaining findings are deferred optional-value contracts in `Dataset` (`y_label`), `ModelConfig` (`name`), and `Experiment` (the default dataset and optional configuration lists). The CI check applies strict mypy to 41 files. It still uses signatures from those three excluded modules to check their callers.
+
+`pandas-stubs` and `scikit-learn-stubs` provide type information for the dependencies during mypy checks. Deliberate invalid calls in negative tests keep their runtime assertions and use line-specific mypy error codes where the static signature rejects the test input. The workflow continues to run the full pytest suite. To reproduce the audit without the CI exclusions, run `python -m mypy --config-file= --strict --explicit-package-bases --exclude-gitignore .` from the repository root.
 
 ## Planned work
 
-Dataset and experiment routes and schemas, React/Vite UI, browser/API integration, model export, temporary artifact ownership and lifecycle, CI, Docker packaging, cross-validation, GridSearchCV and MySQL persistence.
+Dataset and experiment routes and schemas, React/Vite UI, browser/API integration, model export, temporary artifact ownership and lifecycle, Docker packaging, cross-validation, GridSearchCV and MySQL persistence.
 
 ## Current risks / open checks
 

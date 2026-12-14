@@ -1,3 +1,6 @@
+from os import PathLike
+from typing import IO
+
 import pandas as pd
 from common.logger import get_logger
 
@@ -13,7 +16,7 @@ class Dataset:
         columns: Column names in CSV order.
         y_label: Selected target column, or None before selection.
     """
-    def __init__(self, file, name: str):
+    def __init__(self, file: str | PathLike[str] | IO[str] | IO[bytes], name: str) -> None:
         """Read a CSV and initialize the dataset without a selected target.
 
         Args:

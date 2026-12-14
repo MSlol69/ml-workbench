@@ -5,11 +5,13 @@ from sklearn.datasets import load_iris
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import accuracy_score
+from sklearn.utils import Bunch
 
 if __name__ == '__main__':
 
     # Use bundled Iris data so the environment check can run offline.
     iris = load_iris()
+    assert isinstance(iris, Bunch)
     X = iris.data
 
     y = iris.target

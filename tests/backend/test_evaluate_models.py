@@ -4,7 +4,7 @@ from math import sqrt
 
 
 
-def test_evaluate_classification_models():
+def test_evaluate_classification_models() -> None:
     """Check classification metrics against independently calculated expected values."""
     y_true = ["A", "A", "B", "B", "C", "C"]
     y_pred = ["A", "B", "B", "B", "A", "A"]
@@ -20,7 +20,7 @@ def test_evaluate_classification_models():
 
 
 
-def test_evaluate_regression_models():
+def test_evaluate_regression_models() -> None:
     """Check regression metrics against independently calculated expected values."""
     y_true = [1, 2, 3, 4]
     y_pred = [1, 2, 2, 5]

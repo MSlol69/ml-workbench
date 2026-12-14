@@ -27,12 +27,14 @@ The engine uses Python, pandas and scikit-learn. The API uses FastAPI and Uvicor
 
 ## Development
 
-From the repository root, install the Python dependencies and run the test suite. The setup was verified on Windows with Python 3.12.
+From the repository root, install the Python dependencies and run the same checks as CI. The setup was verified on Windows with Python 3.12.
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m mypy
 ```
 
 Start the API from the repository root.

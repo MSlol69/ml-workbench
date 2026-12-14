@@ -42,6 +42,27 @@ Do not make tests mirror the production implementation, weaken assertions, chang
 
 Keep business logic in Python and use the React UI through typed/validated JSON contracts (JavaScript frontend, not a second Node backend). Use scikit-learn Pipelines for preprocessing and estimators. Fit only on training data; use the same split for comparable candidates. Do not use the test set for tuning. Use a server-side allowlist of supported estimators and parameters, validate uploads and resource limits, return actionable errors, and avoid logging secrets or dataset contents. Do not accept arbitrary serialized models or execute user-supplied code. Export only trusted, server-trained pipelines and warn that pickle/joblib files must not be loaded from untrusted sources. Keep credentials, private datasets, generated artifacts and local environment directories out of Git. Avoid premature abstraction, unnecessary dependencies and unrelated formatting changes.
 
+## Type Safety and Input Validation
+
+- Annotate parameters and return values of all new and modified Python functions and methods. Use `-> None` when a function has no return value. The implicit `self` and `cls` parameters may be left unannotated.
+- Use mypy for static type checking and require it to pass in CI. Apply strict mypy checks to new code and document existing typing-related technical debt, including the affected code and remaining gaps.
+- Prefer precise types. Avoid unnecessary `Any`, unchecked casts, and type-checking suppressions.
+- Validate untrusted external input at system boundaries. Use Pydantic for API request and response validation. Check data types, value ranges, permitted options, and business constraints.
+- Rely on validated internal types and models. Repeat validation when data crosses a new trust boundary or when an operation introduces a new constraint.
+- Derive pytest cases from requirements and acceptance criteria. Cover invalid inputs, boundary values, and error handling.
+- Report mypy results alongside pytest results in the mandatory change report, including any checks that could not be run.
+- Never weaken validation, tests, or type-checking rules merely to make an implementation pass.
+
+### Continuous Integration
+
+- Keep GitHub Actions workflow files under version control.
+- Review existing CI workflows whenever implementing or modifying a feature.
+- Update CI workflows whenever dependencies, build steps, testing tools, runtime requirements or security checks require changes.
+- Ensure all relevant automated tests and static type checks are executed in CI.
+- Run the corresponding checks locally before completing a task.
+- Never disable or weaken CI checks to bypass failures.
+- Report CI-related changes and verification results in the mandatory change report.
+
 ## Comments and Python docstrings
 
 - Use docstrings to explain the purpose and non-obvious behavior of functions and classes. Use comments to explain decisions such as why preprocessing is fitted on training data before transforming held-out data.
@@ -77,7 +98,7 @@ class ClassName:
         name: Explain what this stored value represents.
     """
 
-    def __init__(self, name: str):
+    def __init__(self, name: str) -> None:
         """Initialize the instance.
 
         Args:
@@ -89,18 +110,23 @@ class ClassName:
 ### Generator
 
 ```python
-def predict_batches(feature_batches, pipeline):
-    """Predict labels for each batch of input features.
+from collections.abc import Iterable, Iterator
+
+from pandas import DataFrame
+
+
+def nonempty_feature_batches(feature_batches: Iterable[DataFrame]) -> Iterator[DataFrame]:
+    """Yield batches that contain feature data.
 
     Args:
         feature_batches: Iterable of data frames with the expected feature columns.
-        pipeline: Fitted scikit-learn pipeline.
 
     Yields:
-        An array of predicted labels for each batch.
+        Each nonempty feature data frame in input order.
     """
     for features in feature_batches:
-        yield pipeline.predict(features)
+        if not features.empty:
+            yield features
 ```
 
 ## Mandatory change report
@@ -109,7 +135,7 @@ After every file-changing task, including documentation-only tasks, report in Ge
 
 1. **Scope and result:** feature/backlog and requirement IDs, what is now possible, and how the main components interact.
 2. **Files changed:** a table of repository-relative path, status (added/modified/deleted/renamed), exact lines added and removed, and purpose; include totals. Separate source, tests, documentation, generated/lockfile changes when helpful. Include important functions or current line ranges. A changed line normally appears as one removal plus one addition.
-3. **Verification:** actual commands, new tests, passed/failed/skipped counts where known, build results, and what was not run or could not be verified.
+3. **Verification:** actual commands, new tests, pytest and mypy results, CI changes and verification results, passed/failed/skipped counts where known, build results, and what was not run or could not be verified.
 4. **Decisions and risks:** assumptions, dependencies, alternatives, known limitations, blockers and next action. Explain important unfamiliar concepts briefly so the owner can review the code.
 
 Use measured diff data, not estimates. `git status --short`, `git diff --stat` and `git diff --numstat` are useful but do not alone isolate agent changes in a dirty worktree or include untracked files. Compare the task-start snapshot with the final state (for example via Git no-index diff or an equivalent measured diff) when pre-existing changes exist. Account for new, deleted, staged and renamed files; do not stage files merely to obtain statistics. Clearly distinguish binary or generated files without meaningful line counts and state any measurement limitation. If changes cannot be attributed reliably, say so instead of inventing statistics. Do not count unrelated user changes. No commit or push without instruction.

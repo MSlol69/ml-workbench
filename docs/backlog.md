@@ -27,7 +27,7 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 | F-007 | Train and compare models in the browser | P0 | Planned | REQ-007–010, 012–013; metrics, stable IDs, visible failures, table and chart |
 | F-008 | Download any trained pipeline | P0 | Planned | REQ-011, 013; selected pipeline round-trip prediction and safe artifact handling |
 | F-009 | Portfolio polish and demonstration | P0 | Planned | NFR-004, 007; UI polish, README, demo dataset, screenshots, verified walkthrough |
-| F-010 | Continuous integration and packaging | P0 | Planned | NFR-003, 007; GitHub Actions for test/build, reproducible Docker packaging |
+| F-010 | Continuous integration and packaging | P0 | In progress | NFR-003, NFR-007, NFR-008; GitHub Actions for test and type checks, reproducible Docker packaging later |
 | F-011 | Public demo deployment | P1 | Planned | NFR-005, 007; only after safe resource limits, isolation and hosting review |
 | F-012 | Cross-validation | P1 | Deferred | REQ-014; fold-safe preprocessing, reproducible mean/variance |
 | F-013 | Grid search / hyperparameter optimization | P1 | Deferred | REQ-015; training-only tuning, separate holdout, bounded search |
@@ -45,6 +45,11 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 - **Documentation and reporting (NFR-008).** Update `docs/project_status.md` with the observed results and this backlog entry with its completion status and evidence. Update `docs/requirements.md` if the accepted behavior changes or needs clarification. Record the verified launch and smoke-test commands in the README. Deliver the mandatory change report from `AGENTS.md`, including per-file line counts, actual verification results, decisions, and remaining limitations.
 - **Later API work.** Dataset uploads, request validation, the model catalog, and React integration remain separate slices. The health endpoint does not require CORS configuration or a service layer.
 - **Completion evidence.** Both endpoint tests failed with `404` before the router was registered and passed afterward. A fresh Windows Python 3.12 installation passed `pip check` and all 121 tests, including the 119 existing tests. The Uvicorn smoke test returned HTTP `200` with the expected JSON body and confirmed the OpenAPI contract.
+
+### F-010 — Python CI on pushes and pull requests
+
+- **Acceptance criteria.** The version-controlled workflow checks dependencies, runs the full pytest suite, and applies strict mypy checks using the repository configuration. Test or type errors fail the workflow. The README lists the matching local commands.
+- **Verification.** The workflow is defined and its checks pass locally on Windows with Python 3.12. Hosted verification and Docker packaging remain open.
 
 ## Migrated items from the previous README
 
@@ -66,6 +71,15 @@ The original GridSearch item is covered by F-013. The owner should review the mi
 - Acceptance criteria: Document functions and classes across the existing Python code with applicable docstring sections, and use comments for decisions that need explanation, including in the exploration notebook. Preserve executable behavior and verify the existing test suite.
 - Related requirement: NFR-008.
 - Verification: Compared Python and notebook syntax trees with docstrings omitted, ran the 119 collected pytest cases, and executed the notebook's code cells with a non-interactive plotting backend.
+
+### F-022 — Resolve existing static typing findings
+
+- Status: Done
+- Priority: TBD
+- Rationale: Expand strict mypy coverage of existing Python code and tests.
+- Acceptance criteria: Resolve non-optional typing findings without changing runtime behavior, `None` handling, validation, or test assertions. Restore strict CI coverage where the remaining findings allow it.
+- Related requirements: NFR-003, NFR-008.
+- Verification: Strict CI type checking covers 41 files. The full audit retains five findings in the deferred optional-value contracts. All 121 pytest cases, the environment check, and `pip check` passed locally.
 
 ## New entry template
 

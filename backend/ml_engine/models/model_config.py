@@ -8,7 +8,7 @@ class ModelConfig:
         name: Optional display name for comparisons.
         model: Estimator to clone when building a candidate pipeline.
     """
-    def __init__(self, model: BaseEstimator, name:str = None):
+    def __init__(self, model: BaseEstimator, name:str = None) -> None:
         """Validate the estimator and store its display name.
 
         Args:
@@ -26,7 +26,7 @@ class ModelConfig:
         """Return the configured scikit-learn estimator."""
         return self._model
     @model.setter
-    def model(self, model: BaseEstimator):
+    def model(self, model: BaseEstimator) -> None:
         """Replace the estimator with a supported classifier or regressor.
 
         Args:

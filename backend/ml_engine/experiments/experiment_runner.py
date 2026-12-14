@@ -1,3 +1,5 @@
+from typing import cast
+
 from sklearn.pipeline import Pipeline
 from sklearn.base import clone, is_classifier, is_regressor
 from .experiment import Experiment
@@ -17,7 +19,7 @@ class ExperimentRunner:
     Attributes:
         experiment: Experiment containing the dataset and candidate configurations.
     """
-    def __init__(self, experiment: Experiment):
+    def __init__(self, experiment: Experiment) -> None:
         """Bind the runner to an experiment.
 
         Args:
@@ -84,7 +86,7 @@ class ExperimentRunner:
                          y_train: pd.Series,
                          X_test: pd.DataFrame,
                          y_true: pd.Series,
-                         columns: dict,
+                         columns: dict[str, list[str]],
                          model_type: str) -> ExperimentResult:
         """Fit one candidate pipeline and score its holdout predictions.
 
@@ -135,7 +137,11 @@ class ExperimentRunner:
             raise ValueError("No models found")
         model_type = self.check_model_type()
 
-        X_train, X_test, y_train, y_test = self.experiment.split_data()
+        # Scikit-learn keeps the feature frames first and the target series last.
+        split = tuple(self.experiment.split_data())
+        X_train, X_test, y_train, y_test = cast(
+            tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series], split
+        )
         preprocessing_configs = self.experiment.preprocessing_configs
 
         # Keep a candidate for each model even when no preprocessing options are selected.
@@ -169,5 +175,3 @@ class ExperimentRunner:
         if not results:
             raise RuntimeError("No successful combinations found")
         return results
-
-

@@ -6,7 +6,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.base import BaseEstimator
 
 @pytest.fixture
-def linear_regression():
+def linear_regression() -> LinearRegression:
     """Provide a scikit-learn regression estimator for model configuration tests.
 
     Returns:
@@ -15,7 +15,7 @@ def linear_regression():
     return LinearRegression()
 
 @pytest.fixture
-def logistic_regression():
+def logistic_regression() -> LogisticRegression:
     """Provide a scikit-learn classification estimator for model configuration tests.
 
     Returns:
@@ -23,7 +23,7 @@ def logistic_regression():
     """
     return LogisticRegression()
 
-def test_init_linear_regression(linear_regression):
+def test_init_linear_regression(linear_regression: LinearRegression) -> None:
     """Verify that a regressor is retained in the model configuration.
 
     Args:
@@ -33,7 +33,7 @@ def test_init_linear_regression(linear_regression):
     assert config.name == "test_LinearRegression"
     assert config.model == linear_regression
 
-def test_init_logistic_regression(logistic_regression):
+def test_init_logistic_regression(logistic_regression: LogisticRegression) -> None:
     """Verify that a classifier is retained in the model configuration.
 
     Args:
@@ -43,7 +43,7 @@ def test_init_logistic_regression(logistic_regression):
     assert config.name == "test_LogisticRegression"
     assert config.model == logistic_regression
 
-def test_change_model(linear_regression, logistic_regression):
+def test_change_model(linear_regression: LinearRegression, logistic_regression: LogisticRegression) -> None:
     """Verify that a valid estimator can replace the current one.
 
     Args:
@@ -54,22 +54,22 @@ def test_change_model(linear_regression, logistic_regression):
     config.model = logistic_regression
     assert config.model == logistic_regression
 
-def test_invalid_init(linear_regression):
+def test_invalid_init(linear_regression: LinearRegression) -> None:
     """Verify that construction rejects objects that are not estimators.
 
     Args:
         linear_regression: Unfitted linear regression estimator fixture.
     """
     with pytest.raises(ValueError):
-        config = ModelConfig("linear_regression", name="test_LinearRegression")
+        config = ModelConfig("linear_regression", name="test_LinearRegression")  # type: ignore[arg-type]
     with pytest.raises(ValueError):
-        config = ModelConfig(1, name="test_LinearRegression")
+        config = ModelConfig(1, name="test_LinearRegression")  # type: ignore[arg-type]
     with pytest.raises(ValueError):
-        config = ModelConfig(True, name="test_LinearRegression")
+        config = ModelConfig(True, name="test_LinearRegression")  # type: ignore[arg-type]
     with pytest.raises(ValueError):
         config = ModelConfig(BaseEstimator(), name="test_LinearRegression")
 
-def test_change_model_invalid(linear_regression, logistic_regression):
+def test_change_model_invalid(linear_regression: LinearRegression, logistic_regression: LogisticRegression) -> None:
     """Verify that a rejected replacement leaves the original estimator intact.
 
     Args:
@@ -78,11 +78,11 @@ def test_change_model_invalid(linear_regression, logistic_regression):
     """
     config = ModelConfig(linear_regression, name="test_LinearRegression")
     with pytest.raises(ValueError):
-        config.model = "logistic_regression"
+        config.model = "logistic_regression"  # type: ignore[assignment]
     with pytest.raises(ValueError):
-        config.model = 1
+        config.model = 1  # type: ignore[assignment]
     with pytest.raises(ValueError):
-        config.model = True
+        config.model = True  # type: ignore[assignment]
     with pytest.raises(ValueError):
         config.model = BaseEstimator()
     assert config.model == linear_regression
