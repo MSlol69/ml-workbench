@@ -5,6 +5,7 @@ from math import sqrt
 
 
 def test_evaluate_classification_models():
+    """Check classification metrics against independently calculated expected values."""
     y_true = ["A", "A", "B", "B", "C", "C"]
     y_pred = ["A", "B", "B", "B", "A", "A"]
     expected_accuracy = 0.5
@@ -20,6 +21,7 @@ def test_evaluate_classification_models():
 
 
 def test_evaluate_regression_models():
+    """Check regression metrics against independently calculated expected values."""
     y_true = [1, 2, 3, 4]
     y_pred = [1, 2, 2, 5]
     metrics = evaluate_models(y_true, y_pred, model_type="regression")

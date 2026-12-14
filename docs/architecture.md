@@ -1,0 +1,79 @@
+# System architecture
+
+Status: target architecture approved in principle; only the ML engine is present in the inspected repository. See [project status](project_status.md) for the current implementation and [decisions](decisions.md) for the rationale.
+
+## Logical architecture
+
+```text
+Browser
+  React / JavaScript / Vite
+        | HTTP: multipart upload, JSON, artifact download
+        v
+FastAPI application (Python)
+  request validation / model catalog / experiment orchestration
+        |
+        v
+ML engine (Python)
+  Dataset -> Experiment -> ExperimentRunner
+                      |--> preprocessing + estimator Pipeline
+                      |--> evaluation / comparison
+                      `--> fitted result / export (planned)
+        |
+        v
+Temporary dataset/result/artifact store (planned MVP)
+        |
+        `--> Optional MySQL persistence (later)
+```
+
+Node.js is the frontend development/build runtime; npm manages frontend dependencies. Neither is intended to replace FastAPI or execute the ML workload. Production hosting is not yet selected.
+
+## Responsibilities and repository layout
+
+| Path | Responsibility | State |
+| --- | --- | --- |
+| `backend/ml_engine/datasets/` | CSV loading and feature/target extraction | Existing |
+| `backend/ml_engine/models/` | Model configuration and estimator validation | Existing |
+| `backend/ml_engine/preprocessing/` | Configuration, options and ColumnTransformer construction | Existing |
+| `backend/ml_engine/experiments/` | Experiment definition, split, fit, predictions and results | Existing |
+| `backend/ml_engine/evaluation/` | Metrics and comparison sorting | Existing |
+| `common/logger.py` | Shared logging utilities | Existing |
+| `backend/app/` | FastAPI entrypoint, routes, schemas and orchestration | Planned; entrypoint placeholder |
+| `frontend/` | React components, UI state and API client | Planned; Python placeholders to review |
+| Python test directories | pytest unit and API/integration tests | Existing tests reported; inspect local layout |
+| `frontend/src/` | React application and co-located or dedicated UI tests | Planned |
+| `docs/` | Requirements, decisions, status, roadmap and backlog | Documentation baseline |
+
+Do not delete the previous frontend placeholders until the owner has reviewed their contents and the new setup is working. Preserve existing engine APIs where practical. The proposed internal subdirectory names are guidelines, not existing paths.
+
+## End-to-end data flow
+
+1. The frontend uploads a CSV. The API validates it, constructs a dataset through the engine and returns a dataset identifier, columns and a bounded preview.
+2. The frontend submits target, task type, split settings, preprocessing configurations and model specifications. The API validates against a server-side catalog; a trusted factory constructs estimators.
+3. The engine creates a shared split, then fits an independent preprocessing/estimator pipeline for each combination on training data. Evaluation uses held-out data. Individual failures are recorded without invalidating other successes.
+4. The API returns JSON-safe result metadata, metrics and failure information. The UI displays sortable tables and charts. Fitted Python objects remain server-side.
+5. On explicit user selection, the server resolves the experiment and result identifiers, serializes the fitted pipeline and returns an artifact download with appropriate metadata and warnings. Sorting does not affect the result identity.
+
+## Proposed API boundaries
+
+These routes are illustrative, not implemented or frozen contracts. Final schemas, error status codes and resource limits should be agreed in the implementation task and covered by tests. A small synchronous training route is sufficient for a bounded local demo; do not introduce a queue before justified. For longer runs, consider a job API separately.
+
+| Operation | Suggested interface | Response |
+| --- | --- | --- |
+| Health | `GET /api/health` | Health status |
+| Upload | `POST /api/datasets` | Dataset ID, columns, preview |
+| Catalog | `GET /api/options` | Supported models, parameters, preprocessing |
+| Train | `POST /api/experiments` | Experiment ID, results and failed combinations |
+| Inspect | `GET /api/experiments/{experiment_id}` | Result metadata and status |
+| Download | `GET /api/experiments/{experiment_id}/results/{result_id}/download` | Serialized pipeline artifact |
+
+Use validated request schemas, JSON-safe numeric values, safe public errors and narrowly scoped CORS for local development. Store ownership/session scope with temporary IDs or explicitly restrict a local MVP to a single user. Define artifact lifetime and cleanup. Bound upload sizes, combinations, parameters and training resources before making a demo publicly accessible. Do not persist uploaded data by default or log its contents.
+
+## ML integrity and model export
+
+Use scikit-learn Pipelines and ColumnTransformer. Fit on training data only; do not derive preprocessing statistics from the holdout. Compare models on the same split. For later CV/search, fit the complete pipeline inside each fold, tune using training folds, and evaluate on an untouched test set. Preserve result identity across sorting and display metric direction and averaging semantics. Validate unusual dtypes and small/imbalanced datasets rather than dropping features or implying unsupported comparability.
+
+A downloaded pipeline should contain the fitted preprocessing and estimator, with feature schema and environment/version information documented or provided as metadata. Joblib/pickle-style artifacts are only for trusted use: never accept them as user uploads or load untrusted artifacts. The serialization format and storage details remain to be finalized.
+
+## Testing and delivery
+
+Use pytest for engine and API tests, Vitest for React behavior, and later Playwright for critical end-to-end flows. Keep unit tests fast and use small deterministic datasets. GitHub Actions should eventually run Python tests and frontend checks/build. Docker should package the verified application; MySQL is deferred. Do not claim CI, deployment or any route is implemented until verified.

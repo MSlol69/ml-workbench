@@ -9,6 +9,15 @@ CATEGORICAL_ENCODING = CATEGORICAL_ENCODING.keys()
 
 @dataclass(frozen=True)
 class PreprocessingConfig:
+    """Describe the preprocessing steps to apply to one candidate pipeline.
+
+    Attributes:
+        name: Display name for the configuration.
+        numerical_scaler: Optional scaling strategy for numeric features.
+        missing_numerical_values: Optional imputation strategy for numeric features.
+        missing_categorical_values: Optional imputation strategy for categorical features.
+        categorical_encoding: Optional encoder for categorical features.
+    """
     name: str = ""
     numerical_scaler: Literal[*NUMERICAL_SCALER] = None
     missing_numerical_values: Literal[*MISSING_NUMERICAL_VALUES] = None
@@ -16,6 +25,11 @@ class PreprocessingConfig:
     categorical_encoding: Literal[*CATEGORICAL_ENCODING]= None
 
     def __post_init__(self):
+        """Validate the chosen options against the supported preprocessing strategies.
+
+        Raises:
+            ValueError: A preprocessing option is not supported.
+        """
         if self.numerical_scaler not in NUMERICAL_SCALER:
             raise ValueError(f"Unknown value for numerical_scaler {self.numerical_scaler}")
         if self.missing_numerical_values not in MISSING_NUMERICAL_VALUES:

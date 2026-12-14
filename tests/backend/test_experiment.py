@@ -7,10 +7,14 @@ from backend.ml_engine.experiments.experiment import Experiment
 from backend.ml_engine.models.model_config import ModelConfig
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 import pytest
-# Dataset class
 
 @pytest.fixture
 def dataset():
+    """Build an in-memory dataset with a configured target for split tests.
+
+    Returns:
+        A dataset with its target selected.
+    """
     csv_file = io.StringIO(
         "age,income\n"
         "25,50000\n"
@@ -31,6 +35,14 @@ def dataset():
 
 @pytest.fixture
 def experiment(dataset):
+    """Create an experiment with a fixed split seed and test fraction.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+
+    Returns:
+        The experiment using the dataset fixture.
+    """
     name="test_experiment"
     test_size = 0.3
     random_state = 42
@@ -38,6 +50,11 @@ def experiment(dataset):
 
 @pytest.fixture
 def preprocessing_config():
+    """Provide the primary preprocessing options for collection tests.
+
+    Returns:
+        A valid preprocessing configuration.
+    """
     return PreprocessingConfig(
         name="standard",
         numerical_scaler="StandardScaler",
@@ -49,6 +66,11 @@ def preprocessing_config():
 
 @pytest.fixture
 def second_preprocessing_config():
+    """Provide a second valid configuration for tests that distinguish entries.
+
+    Returns:
+        A preprocessing configuration distinct from the first fixture.
+    """
     return PreprocessingConfig(
         name="minmax",
         numerical_scaler="MinMaxScaler",
@@ -58,37 +80,55 @@ def second_preprocessing_config():
     )
 
 def test_init_experiment(experiment, dataset):
+    """Verify that initialization retains the experiment's dataset and split settings.
+
+    Args:
+        experiment: Configured experiment fixture for the scenario.
+        dataset: In-memory dataset fixture for this test module.
+    """
     assert experiment.name == "test_experiment"
     assert experiment.test_size == 0.3
     assert experiment.random_state == 42
     assert experiment.dataset == dataset
 
 def test_split_data_with_dataset(experiment):
+    """Verify that the split is repeatable and keeps feature and target rows aligned.
+
+    Args:
+        experiment: Configured experiment fixture for the scenario.
+    """
     assert len(experiment.split_data()) == 4
-    #reproducibility
     X_train_1, X_test_1, y_train_1, y_test_1 = experiment.split_data()
     X_train_2, X_test_2, y_train_2, y_test_2 = experiment.split_data()
     assert X_train_1.equals(X_train_2)
     assert y_train_1.equals(y_train_2)
     assert X_test_1.equals(X_test_2)
     assert y_test_1.equals(y_test_2)
-    #correct length
     assert len(X_train_1) == 7 == len(y_train_1)
     assert len(X_test_1) == 3 == len(y_test_1)
-    #matching indices
     assert X_train_1.index.equals(y_train_1.index)
     assert X_test_1.index.equals(y_test_1.index)
-    #no overlap
+    # Disjoint partitions prevent the same sample from being used for training and evaluation.
     assert set(X_train_1.index).isdisjoint(X_test_1.index)
     assert set(y_train_1.index).isdisjoint(y_test_1.index)
 
 
 def test_split_data_without_dataset(experiment):
+    """Verify that splitting requires a dataset.
+
+    Args:
+        experiment: Configured experiment fixture for the scenario.
+    """
     experiment.dataset = None
     with pytest.raises(ValueError):
         experiment.split_data()
 
 def test_models(experiment):
+    """Verify that assigning model configurations makes them available to the experiment.
+
+    Args:
+        experiment: Configured experiment fixture for the scenario.
+    """
     assert experiment.models == []
     config = ModelConfig(LinearRegression())
     experiment.models = [config]
@@ -97,6 +137,11 @@ def test_models(experiment):
     assert experiment.models == []
 
 def test_models_invalid(experiment):
+    """Verify that the model setter rejects invalid inputs.
+
+    Args:
+        experiment: Configured experiment fixture for the scenario.
+    """
     config = ModelConfig(LinearRegression())
     experiment.models = [config]
     with pytest.raises(ValueError):
@@ -108,6 +153,11 @@ def test_models_invalid(experiment):
     assert experiment.models == [config]
 
 def test_models_copies(experiment):
+    """Verify that model collection access does not expose the internal list.
+
+    Args:
+        experiment: Configured experiment fixture for the scenario.
+    """
     config = ModelConfig(LinearRegression())
     models = [config]
     experiment.models = models
@@ -116,6 +166,7 @@ def test_models_copies(experiment):
     assert experiment.models == [config]
 
 def test_models_two_experiments():
+    """Verify that separate experiments do not share their model collections."""
     exp1 = Experiment(Dataset, name="test_experiment1", test_size=0.5)
     exp2 = Experiment(Dataset, name="test_experiment2", test_size=0.5)
     assert exp1.models == exp2.models == []
@@ -124,6 +175,11 @@ def test_models_two_experiments():
     assert exp1.models != exp2.models
 
 def test_add_model(experiment):
+    """Verify that adding a model accepts only a valid model configuration.
+
+    Args:
+        experiment: Configured experiment fixture for the scenario.
+    """
     config = ModelConfig(LinearRegression())
     experiment.add_model(config)
     assert experiment.models == [config]
@@ -139,6 +195,11 @@ def test_add_model(experiment):
 
 
 def test_remove_model(experiment):
+    """Verify that removing a model reports success and handles a missing entry.
+
+    Args:
+        experiment: Configured experiment fixture for the scenario.
+    """
     config = ModelConfig(LinearRegression())
     config2 = ModelConfig(LinearRegression(), name="config2")
     experiment.add_model(config)
@@ -157,6 +218,11 @@ def test_remove_model(experiment):
     assert experiment.models == []
 
 def test_preprocessing_configs_default_empty(dataset):
+    """Verify that the preprocessing list defaults to empty.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+    """
     experiment = Experiment(dataset=dataset)
 
     assert experiment.preprocessing_configs == []
@@ -165,6 +231,12 @@ def test_preprocessing_configs_default_empty(dataset):
 def test_preprocessing_configs_initialization(
     dataset, preprocessing_config
 ):
+    """Verify that construction accepts an initial preprocessing collection.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        preprocessing_config: Primary preprocessing configuration fixture.
+    """
     experiment = Experiment(
         dataset=dataset,
         preprocessing_configs=[preprocessing_config]
@@ -176,6 +248,12 @@ def test_preprocessing_configs_initialization(
 def test_preprocessing_configs_assignment(
     dataset, preprocessing_config
 ):
+    """Verify that assignment can replace the preprocessing collection.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        preprocessing_config: Primary preprocessing configuration fixture.
+    """
     experiment = Experiment(dataset=dataset)
 
     experiment.preprocessing_configs = [preprocessing_config]
@@ -197,6 +275,12 @@ def test_preprocessing_configs_assignment(
 def test_invalid_preprocessing_configs_assignment(
     dataset, invalid_configs
 ):
+    """Verify that assignment rejects invalid preprocessing collections.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        invalid_configs: Candidate collection containing invalid input.
+    """
     experiment = Experiment(dataset=dataset)
 
     with pytest.raises(ValueError):
@@ -206,6 +290,12 @@ def test_invalid_preprocessing_configs_assignment(
 
 
 def test_add_processing(dataset, preprocessing_config):
+    """Verify that adding a configuration makes it available to the experiment.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        preprocessing_config: Primary preprocessing configuration fixture.
+    """
     experiment = Experiment(dataset=dataset)
 
     experiment.add_preprocessing_config(preprocessing_config)
@@ -215,6 +305,12 @@ def test_add_processing(dataset, preprocessing_config):
 
 @pytest.mark.parametrize("invalid_config", [42, "invalid", None, []])
 def test_add_invalid_processing(dataset, invalid_config):
+    """Verify that adding an invalid configuration raises a validation error.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        invalid_config: Object that cannot be added as a preprocessing configuration.
+    """
     experiment = Experiment(dataset=dataset)
 
     with pytest.raises(ValueError):
@@ -224,6 +320,12 @@ def test_add_invalid_processing(dataset, invalid_config):
 
 
 def test_remove_existing_processing(dataset, preprocessing_config):
+    """Verify that removing an existing configuration returns True.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        preprocessing_config: Primary preprocessing configuration fixture.
+    """
     experiment = Experiment(
         dataset=dataset,
         preprocessing_configs=[preprocessing_config]
@@ -238,6 +340,13 @@ def test_remove_existing_processing(dataset, preprocessing_config):
 def test_remove_nonexistent_processing(
     dataset, preprocessing_config, second_preprocessing_config
 ):
+    """Verify that removing an absent configuration leaves the collection intact.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        preprocessing_config: Primary preprocessing configuration fixture.
+        second_preprocessing_config: A different preprocessing configuration for comparison.
+    """
     experiment = Experiment(
         dataset=dataset,
         preprocessing_configs=[preprocessing_config]
@@ -250,6 +359,12 @@ def test_remove_nonexistent_processing(
 
 
 def test_remove_invalid_processing(dataset, preprocessing_config):
+    """Verify that removing an object of the wrong type raises a validation error.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        preprocessing_config: Primary preprocessing configuration fixture.
+    """
     experiment = Experiment(
         dataset=dataset,
         preprocessing_configs=[preprocessing_config]
@@ -264,6 +379,12 @@ def test_remove_invalid_processing(dataset, preprocessing_config):
 def test_preprocessing_configs_constructor_copies_list(
     dataset, preprocessing_config
 ):
+    """Verify that changing the constructor's input list does not affect the experiment.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        preprocessing_config: Primary preprocessing configuration fixture.
+    """
     configs = [preprocessing_config]
 
     experiment = Experiment(
@@ -279,6 +400,12 @@ def test_preprocessing_configs_constructor_copies_list(
 def test_preprocessing_configs_setter_copies_list(
     dataset, preprocessing_config
 ):
+    """Verify that changing the setter's input list does not affect the experiment.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        preprocessing_config: Primary preprocessing configuration fixture.
+    """
     experiment = Experiment(dataset=dataset)
     configs = [preprocessing_config]
 
@@ -291,6 +418,12 @@ def test_preprocessing_configs_setter_copies_list(
 def test_preprocessing_configs_getter_returns_copy(
     dataset, preprocessing_config
 ):
+    """Verify that editing a retrieved list cannot change stored configurations.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        preprocessing_config: Primary preprocessing configuration fixture.
+    """
     experiment = Experiment(
         dataset=dataset,
         preprocessing_configs=[preprocessing_config]
@@ -305,6 +438,12 @@ def test_preprocessing_configs_getter_returns_copy(
 def test_invalid_assignment_preserves_existing_configs(
     dataset, preprocessing_config
 ):
+    """Verify that invalid replacement leaves the previous configuration list intact.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        preprocessing_config: Primary preprocessing configuration fixture.
+    """
     experiment = Experiment(
         dataset=dataset,
         preprocessing_configs=[preprocessing_config]
@@ -319,6 +458,13 @@ def test_invalid_assignment_preserves_existing_configs(
 def test_multiple_preprocessing_configs(
     dataset, preprocessing_config, second_preprocessing_config
 ):
+    """Verify that the experiment can retain multiple preprocessing configurations.
+
+    Args:
+        dataset: In-memory dataset fixture for this test module.
+        preprocessing_config: Primary preprocessing configuration fixture.
+        second_preprocessing_config: A different preprocessing configuration for comparison.
+    """
     experiment = Experiment(dataset=dataset)
 
     experiment.add_preprocessing_config(preprocessing_config)

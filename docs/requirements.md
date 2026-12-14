@@ -1,0 +1,50 @@
+# Product requirements
+
+Baseline: 2026-12-14. This document describes intended behavior, not a claim that every requirement is already implemented. See [project status](project_status.md) for evidence and [backlog](backlog.md) for proposed or deferred work. IDs are stable; add rather than reuse IDs. Concrete acceptance criteria below are the initial specification agreed in principle through the MVP discussion; implementation-specific limits and contracts still need refinement before work begins.
+
+## Product goal and scope
+
+Deliver a browser-based workbench for supervised classification and regression experiments on tabular CSV data. Users select a prediction target, preprocessing and candidate models, train comparable pipelines, inspect evaluation results and download any successful pipeline. The MVP is a portfolio demonstration, not a multi-tenant production ML platform.
+
+## Functional requirements — MVP
+
+| ID | Requirement | Acceptance criteria (behavior) |
+| --- | --- | --- |
+| REQ-001 | Upload CSV dataset | A valid non-empty CSV with a header is accepted; column names and a bounded preview are returned. Empty, malformed or unsupported uploads produce an actionable error. File size and row/column limits are explicit and enforced. |
+| REQ-002 | Select target | A user can select an existing column as target. Features exclude that column. Unknown targets, missing targets at training time, and datasets without usable features are rejected. |
+| REQ-003 | Determine task type | A user can choose classification or regression explicitly. Only candidates compatible with the selected task can run; incompatible targets/configurations produce a clear error. No mixed classification/regression experiments. |
+| REQ-004 | Configure preprocessing | A user can configure numeric scaling, numerical/categorical missing-value handling and categorical encoding from supported options, including no-op where appropriate. Multiple valid configurations can be evaluated; unknown options are rejected. Unsupported feature dtypes are handled explicitly rather than silently discarded. |
+| REQ-005 | Configure models | A user can select one or more supported estimators and set exposed hyperparameters through validated inputs. Invalid names or values are rejected; arbitrary executable objects/code are not accepted through the API. |
+| REQ-006 | Configure split | A valid test fraction and random seed determine the train/test split. All candidates in an experiment use the same partition. The target is not included in features. Preprocessing is fitted on training data only. Invalid or infeasible splits yield clear errors. |
+| REQ-007 | Run experiment | Each selected model/preprocessing combination is attempted, with a default no-op configuration if none is chosen. Every success returns metrics and a retrievable fitted pipeline. Individual failures do not erase successful results; failures are visible with a safe explanation. All-failure and no-model cases return explicit errors. |
+| REQ-008 | Evaluate classification | Successful candidates report accuracy, macro precision, macro recall and macro F1 on held-out data. Test fixtures establish expected values independently of implementation; zero-division behavior is defined as zero. |
+| REQ-009 | Evaluate regression | Successful candidates report MAE, RMSE and R² on held-out data. Undefined or non-finite metrics are represented explicitly and never presented as valid scores. |
+| REQ-010 | Compare results | Display model and preprocessing names, metrics and stable result identifiers within an experiment. Sort higher-is-better metrics descending and error metrics ascending; provide a chart and table. Changing the sort order does not change the result-to-pipeline association. |
+| REQ-011 | Export selected model | Any successful result can be selected and downloaded as a fitted preprocessing-plus-estimator pipeline, regardless of rank. A reload in a compatible trusted environment can predict from raw feature inputs. Invalid or expired result IDs give a clear error. Document dependencies and unsafe deserialization risks. |
+| REQ-012 | Browser workflow | A user can complete upload, target/configuration selection, training, comparison and download without using Python or the API manually. Loading, error, empty and success states are shown. |
+| REQ-013 | Experiment isolation | Results and downloaded artifacts are associated with their originating experiment/session; stale or mismatched identifiers are rejected. Do not expose one user's data to another. The initial storage model may be temporary and single-user if documented and deployment is restricted accordingly. |
+
+## Non-functional requirements
+
+| ID | Requirement | Acceptance criteria |
+| --- | --- | --- |
+| NFR-001 | Reproducibility | Controlled fixtures and fixed seeds support repeatable comparisons; record split settings and estimator/preprocessing parameters. Declare dependencies and document environment setup. |
+| NFR-002 | Separation of concerns | ML logic remains independent of HTTP/UI. FastAPI validates and orchestrates; React renders and calls the API. No duplicate Python ML logic in JavaScript. |
+| NFR-003 | Automated verification | Each new behavior has tests derived from acceptance criteria. Python/API uses pytest, UI uses Vitest; critical cross-layer flows receive integration coverage. Existing applicable tests and build checks run before completion. |
+| NFR-004 | Usability | A clean interface guides users through the workflow, labels metrics and inputs, displays meaningful errors, and allows result selection without ambiguity. Keyboard access and readable layouts are considered. |
+| NFR-005 | Security and privacy | Validate upload and parameter inputs, restrict compute/file size, isolate temporary artifacts, avoid exposing raw errors, secrets and dataset contents, and never execute arbitrary code or load untrusted serialized models. Do not deploy anonymous shared training without suitable isolation and resource controls. |
+| NFR-006 | Observability | Log useful operation identifiers and failures without sensitive contents; user-facing errors are actionable without tracebacks. |
+| NFR-007 | Portfolio readiness | README includes truthful status, architecture, reproducible setup, screenshots/demo data and a tested walkthrough when available. CI checks the applicable suites. |
+| NFR-008 | Maintainability and transparency | Follow AGENTS.md: capture ideas, use stable IDs, keep docs current, report measured per-file changes, tests and limitations, and preserve human control of Git and major decisions. |
+
+## Deferred scope (approved direction, not MVP acceptance gates)
+
+| ID | Requirement | Preliminary acceptance direction |
+| --- | --- | --- |
+| REQ-014 | Cross-validation | Reproducible folds, preprocessing fitted inside each fold, reported mean and variability, task-appropriate splitting. A final holdout is reserved for unbiased evaluation when tuning. |
+| REQ-015 | Hyperparameter search | Support validated parameter grids and scoring using GridSearchCV; tune on training folds only, keep final evaluation separate, enforce search limits, and retain best fitted pipeline and parameters. |
+| REQ-016 | Experiment history | Persist experiment settings/results with appropriate ownership, retention and deletion; retrieve them without rerunning training. MySQL is the planned candidate, not an MVP dependency. |
+
+## Validation and change process
+
+Before implementation, select the requirement IDs, resolve material ambiguities, add explicit acceptance cases and write tests that assert outcomes rather than internal methods. Where useful, add a reference to the requirement in the test name or docstring. Record any new feature idea in the backlog first. Requirements may be refined as the owner approves decisions; do not silently change the intended behavior to accommodate a failed test.

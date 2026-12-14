@@ -13,6 +13,7 @@ from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingCo
 from sklearn.datasets import fetch_openml
 
 def main() -> None:
+    """Train and compare classifiers on Titanic data fetched from OpenML."""
     titanic = fetch_openml(as_frame=True, data_id=40945, parser="liac-arff").frame
     titanic = titanic[["age", "fare", "sex", "embarked", "survived"]]
     dataset = Dataset(io.StringIO(titanic.to_csv(index=False)), name="Titanic")

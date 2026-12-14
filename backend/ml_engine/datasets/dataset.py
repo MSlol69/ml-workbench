@@ -5,24 +5,48 @@ logger = get_logger(__name__)
 
 
 class Dataset:
-    def __init__(self, file, name: str):
+    """Load a CSV dataset and expose the selected target separately from the features.
 
-        #name of dataset
+    Attributes:
+        name: Dataset display name.
+        data: Data frame loaded from the CSV.
+        columns: Column names in CSV order.
+        y_label: Selected target column, or None before selection.
+    """
+    def __init__(self, file, name: str):
+        """Read a CSV and initialize the dataset without a selected target.
+
+        Args:
+            file: Path or readable file-like object accepted by pandas.read_csv.
+            name: Dataset display name.
+        """
         self.name = name
-        #dataframe
         self.data = pd.read_csv(file)
-        #data column names
         self.columns = self.data.columns.tolist()
-        #will be set through set_y_label() by user
         self.y_label = None
 
-    #setting y_label
     def set_y_label(self, y_label: str)->None:
+        """Select an existing column as the prediction target.
+
+        Args:
+            y_label: Name of the target column.
+
+        Raises:
+            ValueError: The column name is absent from the dataset.
+        """
         if y_label not in self.columns:
             raise ValueError(f"Column '{y_label}' does not exist")
         self.y_label = y_label
 
     def get_features_target(self) -> tuple[pd.DataFrame, pd.Series]:
+        """Separate the selected target from the feature columns.
+
+        Returns:
+            A pair containing the feature data frame and target series.
+
+        Raises:
+            ValueError: No target column has been selected.
+        """
         if self.y_label is None:
             raise ValueError(f"No y_label selected.")
         y = self.data[self.y_label]

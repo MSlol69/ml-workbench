@@ -7,6 +7,7 @@ from sklearn.preprocessing import (
     OrdinalEncoder,
 )
 
+# Store factories so every candidate receives fresh, unfitted transformers.
 NUMERICAL_SCALER = {
     None: None,
     "StandardScaler": StandardScaler,
@@ -26,6 +27,7 @@ MISSING_CATEGORICAL_VALUES = {
     "most_frequent": lambda: SimpleImputer(strategy="most_frequent", keep_empty_features=True),
 }
 
+# Handle categories seen only in the holdout without fitting encoders on it.
 CATEGORICAL_ENCODING = {
     None: None,
     "OneHotEncoder": lambda: OneHotEncoder(handle_unknown="ignore"),

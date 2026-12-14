@@ -5,6 +5,7 @@ from dataclasses import FrozenInstanceError
 
 
 def test_valid_init():
+    """Verify that valid preprocessing options are retained."""
     preprocessing_config = PreprocessingConfig(name="config",
                                                numerical_scaler="MinMaxScaler",
                                                missing_numerical_values="mean",
@@ -26,11 +27,18 @@ def test_valid_init():
     ]
 )
 def test_invalid_init(field, invalid_value):
+    """Verify that unsupported preprocessing options raise a validation error.
+
+    Args:
+        field: Configuration field supplied with an unsupported option.
+        invalid_value: Unsupported value passed to the selected configuration field.
+    """
     with pytest.raises(ValueError):
         PreprocessingConfig(**{field: invalid_value})
 
 
 def test_frozen_class():
+    """Verify that preprocessing configurations cannot be reassigned after creation."""
     preprocessing_config = PreprocessingConfig(name="config",)
     with pytest.raises(FrozenInstanceError):
         preprocessing_config.name = "hello"

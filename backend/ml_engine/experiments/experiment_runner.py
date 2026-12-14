@@ -12,12 +12,34 @@ logger = get_logger(__name__)
 
 
 class ExperimentRunner:
+    """Train and compare candidate pipelines using a shared holdout split.
+
+    Attributes:
+        experiment: Experiment containing the dataset and candidate configurations.
+    """
     def __init__(self, experiment: Experiment):
+        """Bind the runner to an experiment.
+
+        Args:
+            experiment: Experiment to execute.
+
+        Raises:
+            TypeError: The supplied object is not an Experiment.
+        """
         if not isinstance(experiment, Experiment):
             raise TypeError(f"Experiment object expected. Got: {type(experiment)}")
         self.experiment = experiment
 
     def check_model_type(self) -> str:
+        """Determine the task shared by all candidate estimators.
+
+        Returns:
+            Classification or regression, or an empty string when there are no models.
+
+        Raises:
+            TypeError: Classifiers and regressors are mixed.
+            ValueError: An estimator is neither a classifier nor a regressor.
+        """
         models = self.experiment.models
         model_type=""
         for config in models:
@@ -36,8 +58,22 @@ class ExperimentRunner:
 
     @staticmethod
     def _get_column_types(X_train: pd.DataFrame) -> dict[str, list[str]]:
-        numerical_columns = X_train.select_dtypes(include="number").columns.tolist()
-        categorical_columns = X_train.select_dtypes(include=["object", "category", "string"]).columns.tolist()
+        """Partition training feature columns into numeric and categorical groups.
+
+        Args:
+            X_train: Training features from which to read column types.
+
+        Returns:
+            Column names grouped under numerical and categorical.
+
+        Raises:
+            ValueError: At least one feature column has an unsupported dtype.
+        """
+        numerical_columns = X_train.select_dtypes(include="number", exclude="timedelta").columns.tolist()
+        categorical_columns = X_train.select_dtypes(include=["object", "category", "string", "bool"]).columns.tolist()
+        unresolved_columns = (set(X_train.columns) - set(numerical_columns + categorical_columns))
+        if unresolved_columns:
+            raise ValueError(f"Not all columns can be resolved: {unresolved_columns}")
         return {"numerical": numerical_columns,
                 "categorical": categorical_columns}
 
@@ -50,8 +86,21 @@ class ExperimentRunner:
                          y_true: pd.Series,
                          columns: dict,
                          model_type: str) -> ExperimentResult:
+        """Fit one candidate pipeline and score its holdout predictions.
 
+        Args:
+            model_config: Estimator configuration to clone for this pipeline.
+            preprocessing_config: Transformer options for this candidate.
+            X_train: Features used to fit the pipeline.
+            y_train: Training targets.
+            X_test: Features reserved for evaluation.
+            y_true: Holdout targets.
+            columns: Numeric and categorical feature names.
+            model_type: Classification or regression task used for scoring.
 
+        Returns:
+            The fitted candidate pipeline and its evaluation metrics.
+        """
         transformer = build_pipeline(preprocessing_config, columns)
 
 
@@ -59,6 +108,7 @@ class ExperimentRunner:
             ("preprocessing", transformer),
             ("model", clone(model_config.model))
         ])
+        # Fit transformers with the estimator so holdout rows cannot affect learned statistics.
         pipeline.fit(X_train, y_train)
         y_pred = pipeline.predict(X_test)
         eval_results = evaluate_models(y_true, y_pred, model_type=model_type)
@@ -70,6 +120,16 @@ class ExperimentRunner:
 
 
     def run_experiment(self)-> list[ExperimentResult]:
+        """Evaluate each configured combination on the same holdout split.
+
+        Returns:
+            Successful results in candidate iteration order.
+
+        Raises:
+            ValueError: Models are missing or an experiment input fails validation.
+            TypeError: The candidate models mix classification and regression.
+            RuntimeError: All attempted combinations failed.
+        """
         models = self.experiment.models
         if not models:
             raise ValueError("No models found")
@@ -78,7 +138,7 @@ class ExperimentRunner:
         X_train, X_test, y_train, y_test = self.experiment.split_data()
         preprocessing_configs = self.experiment.preprocessing_configs
 
-        #This should not do any preprocessing
+        # Keep a candidate for each model even when no preprocessing options are selected.
         if not preprocessing_configs:
             preprocessing_configs = [PreprocessingConfig(name="empty_config")]
 

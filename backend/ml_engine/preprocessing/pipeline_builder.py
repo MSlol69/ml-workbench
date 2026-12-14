@@ -1,10 +1,21 @@
-from pycparser.c_ast import TypeOf
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 from .options import NUMERICAL_SCALER, MISSING_NUMERICAL_VALUES, MISSING_CATEGORICAL_VALUES, CATEGORICAL_ENCODING
 
 def create_transformer(option: str | None, mapping: dict):
+    """Instantiate the transformer registered for an option.
+
+    Args:
+        option: Selected option, including None when supported by the mapping.
+        mapping: Mapping from option names to factories or None.
+
+    Returns:
+        A fresh transformer or None for a disabled step.
+
+    Raises:
+        ValueError: The option is absent from the mapping.
+    """
     if not option in mapping:
         raise ValueError(f"Unknown option at create_transformer(): {option}")
 
@@ -12,6 +23,19 @@ def create_transformer(option: str | None, mapping: dict):
     return factory() if factory is not None else None
 
 def build_pipeline(config: PreprocessingConfig, columns: dict)->ColumnTransformer:
+    """Build separate numeric and categorical pipelines for the requested columns.
+
+    Args:
+        config: Preprocessing options for this candidate.
+        columns: Dictionary with lists under numerical and categorical.
+
+    Returns:
+        An unfitted column transformer containing the two pipelines.
+
+    Raises:
+        TypeError: The column mapping is not a dictionary or its groups are not lists.
+        ValueError: A required group or supported transformer option is missing.
+    """
     if not isinstance(columns, dict):
         raise TypeError("columns should be a dict")
     if not "numerical" in columns or not "categorical" in columns:

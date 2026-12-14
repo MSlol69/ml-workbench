@@ -21,9 +21,21 @@ METRIC_DIRECTIONS = {
 def create_comparison_dataframe(
     results: list[ExperimentResult]
 ) -> pd.DataFrame:
+    """Create comparison rows and assign result IDs from the original list positions.
+
+    Args:
+        results: Successful experiment results in candidate order.
+
+    Returns:
+        A data frame with result IDs, candidate names, and metric columns.
+
+    Raises:
+        ValueError: The result collection is None or empty.
+    """
     if results is None or len(results) == 0:
         raise ValueError("No results")
     rows = []
+    # Preserve the association with the fitted pipeline after rows are sorted.
     for i, result in enumerate(results):
         row = {
             "result_id": i,
@@ -38,6 +50,19 @@ def sort_comparison_dataframe(
     df: pd.DataFrame,
     sort_by: str
 ) -> pd.DataFrame:
+    """Sort results using the preferred direction for the requested metric.
+
+    Args:
+        df: Comparison data frame containing the metric.
+        sort_by: Name of a supported metric column.
+
+    Returns:
+        A sorted data frame that preserves the result IDs.
+
+    Raises:
+        TypeError: The input is not a data frame.
+        ValueError: The named column is absent or has no defined metric direction.
+    """
     if not isinstance(df, pd.DataFrame):
         raise TypeError("df must be a dataframe")
     columns = df.columns.tolist()
