@@ -1,12 +1,12 @@
 # System architecture
 
-Status: the Python ML engine, FastAPI health and upload endpoints, and the React CSV workflow are implemented. See [project status](project_status.md) for verification and [decisions](decisions.md#adr-011--local-csv-upload-and-dataset-lifetime-f-005) for the upload decisions.
+Status: the Python ML engine, FastAPI dataset management and the React experiment workspace are implemented. See [project status](project_status.md) for verification and [frontend design](frontend_design.md) for routing and state ownership.
 
 ## Logical architecture
 
 ```text
 Browser
-  React / JavaScript / Vite
+  React / React Router / Vite
         | HTTP: multipart upload, JSON, artifact download
         v
 FastAPI application (Python)
@@ -39,35 +39,38 @@ Node.js is the frontend development/build runtime; npm manages frontend dependen
 | `common/logger.py` | Shared logging utilities | Existing |
 | `backend/app/main.py` | Create the FastAPI app and mount API routes | Existing |
 | `backend/app/api/health.py` | Health endpoint and response schema | Existing |
-| `backend/app/api/datasets.py` | Multipart intake, request limits and HTTP error mapping | Existing |
-| `backend/app/schemas/dataset.py` | Pydantic upload response | Existing |
+| `backend/app/api/datasets.py` | Upload, inventory, preview, deletion and HTTP error mapping | Existing |
+| `backend/app/schemas/dataset.py` | Pydantic dataset, inventory and resource schemas | Existing |
 | `backend/app/services/dataset_upload.py` | CSV structure validation, preview and Dataset construction | Existing |
-| `backend/app/core/dataset_store.py` | Process-local UUID lookup and FIFO eviction | Existing |
+| `backend/app/core/dataset_store.py` | Bounded process-local UUID store with explicit deletion | Existing |
 | `frontend/` | Node dependencies, Vite development server and frontend test/build configuration | Existing |
 | `tests/backend/` | pytest coverage for the ML engine, HTTP contracts and dataset storage | Existing |
-| `frontend/src/` | Health and dataset UI, central API client and co-located UI tests | Existing |
+| `frontend/src/` | Routed workspace, health and dataset API clients, local drafts and UI tests | Existing |
 | `docs/` | Requirements, decisions, status, roadmap and backlog | Documentation baseline |
 
 Preserve existing engine APIs where practical.
 
-The frontend API client uses the relative `/api` prefix. In development, the browser sends requests to Vite, which forwards them to FastAPI on `127.0.0.1:8000`. A host serving the static build needs equivalent routing.
+The frontend API client uses the relative `/api` prefix. In development, the browser sends requests to Vite, which forwards them to FastAPI on `127.0.0.1:8000`. Static hosting needs an HTML fallback for routed pages and an equivalent API proxy.
 
 ## Planned end-to-end data flow
 
-1. The frontend uploads a CSV. The API validates it, constructs a dataset through the engine and returns metadata and a bounded preview. React displays the result and holds the target and task selections locally.
-2. The frontend submits target, task type, split settings, preprocessing configurations and model specifications. The API validates against a server-side catalog; a trusted factory constructs estimators.
+1. The frontend uploads and manages CSVs. The API validates uploads, owns their inventory and serves bounded previews. Each browser draft references a shared dataset UUID and owns its target and task.
+2. A future execution request submits a validated snapshot of dataset, target, task, split settings, preprocessing configurations and model specifications. The API validates options against a server-side catalog and a trusted factory constructs estimators. The run uses its own target selection to avoid mutating the shared Dataset.
 3. The engine creates a shared split, then fits an independent preprocessing/estimator pipeline for each combination on training data. Evaluation uses held-out data. Individual failures are recorded without invalidating other successes.
 4. The API returns JSON-safe result metadata, metrics and failure information. The UI displays sortable tables and charts. Fitted Python objects remain server-side.
 5. On explicit user selection, the server resolves the experiment and result identifiers, serializes the fitted pipeline and returns an artifact download with appropriate metadata and warnings. Sorting does not affect the result identity.
 
 ## API boundaries
 
-Health and upload are implemented. Catalog, training, inspection and download are proposed interfaces. Final schemas, error codes and resource limits are defined as those interfaces are implemented and covered by tests.
+Health and dataset management are implemented. Catalog, training, inspection and download are proposed interfaces. Execution and result contracts will be refined as those features are implemented.
 
 | Operation | Interface | Response |
 | --- | --- | --- |
 | Health | `GET /api/health` | HTTP `200` with `{"status":"ok"}` when the API process responds |
-| Upload | `POST /api/datasets` with multipart field `file` | HTTP `201` with `dataset_id`, `filename`, `row_count`, `column_count`, `columns` and `preview` |
+| Upload | `POST /api/datasets` with multipart field `file` | HTTP `201` with dataset metadata, columns and preview. HTTP `409` when remaining storage is exhausted. |
+| Inventory | `GET /api/datasets` | HTTP `200` with `datasets`, `storage` and `limits` |
+| Preview | `GET /api/datasets/{dataset_id}` | HTTP `200` with metadata, columns and preview. HTTP `404` if unavailable. |
+| Delete dataset | `DELETE /api/datasets/{dataset_id}` | HTTP `204` on deletion. HTTP `404` if unavailable. |
 | Catalog | `GET /api/options` | Supported models, parameters, preprocessing |
 | Train | `POST /api/experiments` | Experiment ID, results and failed combinations |
 | Inspect | `GET /api/experiments/{experiment_id}` | Result metadata and status |
@@ -77,7 +80,7 @@ Use validated request schemas, JSON-safe numeric values and safe public errors. 
 
 The upload route accepts a single CSV part. It counts incoming body bytes before parsing the form. Starlette owns the temporary file and closes it when form processing ends. The CSV service checks structural limits, captures up to ten rows as source text and constructs a `Dataset` through the engine in a worker thread. The response schema documents ordered preview rows with JSON null for empty fields. The upload returns a JSON `detail` string for expected errors, with `400` for invalid multipart input, `413` for exceeded limits, `415` for unsupported formats, `422` for invalid CSV contents or filenames, and `429` for concurrent uploads.
 
-The store keeps up to four datasets and 64 MiB of estimated DataFrame memory in one local process. It evicts the oldest entries when an accepted upload needs room. IDs expire on eviction or restart. Later experiment configuration will resolve the ID and validate the target, available features, split and task-specific compatibility.
+Metadata reports `original_size_bytes`, `estimated_memory_bytes`, UTC `uploaded_at` and table dimensions separately. The store keeps up to four datasets and 64 MiB of estimated DataFrame memory in one local process. Full storage rejects new uploads and preserves existing IDs. IDs expire on deletion or restart. Later experiment configuration will resolve the ID and validate the target, available features, split and task-specific compatibility.
 
 ## ML integrity and model export
 

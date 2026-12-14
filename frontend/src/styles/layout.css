@@ -1,0 +1,373 @@
+/* The bounded sidebar and minmax(0, 1fr) track keep wide content inside the main column. */
+.workspace-shell {
+  --workspace-gutter: clamp(var(--space-4), 3vw, var(--space-8));
+  --sidebar-width: clamp(13.5rem, 19.5vw, 17.5rem);
+  --sidebar-compact: 4.5rem;
+  display: grid;
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  min-block-size: 100dvh;
+}
+
+.workspace-shell[data-sidebar='compact'] {
+  grid-template-columns: var(--sidebar-compact) minmax(0, 1fr);
+}
+
+.workspace-body, .workspace-main {
+  min-inline-size: 0;
+}
+
+.workspace-main {
+  max-inline-size: 96rem;
+  padding: var(--workspace-gutter);
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+}
+
+.workspace-main :focus-visible {
+  scroll-margin-block-start: var(--sticky-clearance);
+}
+
+.desktop-navigation {
+  position: sticky;
+  inset-block-start: 0;
+  block-size: 100dvh;
+}
+
+.workspace-sidebar {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  block-size: 100%;
+  padding: var(--space-4) var(--space-3);
+  gap: var(--space-4);
+  background: var(--nav-bg);
+  color: var(--nav-ink);
+}
+
+.workspace-sidebar :focus-visible, .drawer-close:focus-visible {
+  outline-color: var(--nav-focus);
+  outline-offset: calc(-1 * var(--focus-width));
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--target-size);
+  gap: var(--space-3);
+  padding-inline: var(--space-2);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  color: var(--nav-ink);
+  text-decoration: none;
+}
+
+.sidebar-brand .sidebar-label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--space-7);
+  block-size: var(--space-7);
+  color: #132d5e;
+  background: #a5c5ff;
+  border-radius: var(--radius-sm);
+  font-size: 1.25rem;
+}
+
+/* Supporting links stay at the bottom on tall layouts. A short viewport scrolls the nav. */
+.sidebar-nav, .sidebar-experiment-group, .sidebar-support {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.sidebar-nav {
+  gap: var(--space-4);
+  min-block-size: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--nav-border) transparent;
+}
+
+.sidebar-support {
+  margin-block-start: auto;
+}
+
+.sidebar-section-label {
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  color: var(--nav-muted);
+  font-size: var(--font-caption);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sidebar-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  min-block-size: var(--target-size);
+  padding: var(--space-1) var(--space-2);
+  gap: var(--space-2);
+  border: var(--stroke) solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--nav-ink);
+  background: transparent;
+  font-size: var(--font-small);
+  font-weight: 550;
+  text-align: start;
+  text-decoration: none;
+}
+
+.sidebar-link:hover {
+  background-color: var(--nav-surface);
+  color: var(--nav-ink);
+}
+
+.sidebar-link[aria-current='page'] {
+  color: var(--nav-active);
+  border-color: var(--nav-border);
+  background: var(--nav-surface);
+  font-weight: 700;
+}
+
+.sidebar-create {
+  cursor: pointer;
+  color: var(--nav-active);
+}
+
+.sidebar-icon {
+  inline-size: 1.4em;
+  text-align: center;
+  color: currentColor;
+  font-size: 1.1em;
+  line-height: 1;
+}
+
+.sidebar-count, .sidebar-draft {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--nav-border);
+  color: var(--nav-ink);
+  font-size: var(--font-caption);
+}
+
+.sidebar-experiments {
+  max-block-size: 34dvh;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--nav-border) transparent;
+  list-style: none;
+  padding: 0;
+  margin: var(--space-1) 0;
+}
+
+.sidebar-experiment .sidebar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-experiment {
+  color: var(--nav-muted);
+}
+
+.sidebar-footer {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  border-block-start: var(--stroke) solid var(--nav-border);
+  padding: var(--space-3) var(--space-2) 0;
+  color: var(--nav-muted);
+  font-size: var(--font-caption);
+}
+
+/* Compact mode keeps stable accessible names while reclaiming the text column. */
+[data-sidebar='compact'] .desktop-navigation :is(.sidebar-label, .sidebar-count, .sidebar-draft) {
+  position: absolute;
+  inline-size: var(--stroke);
+  block-size: var(--stroke);
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+[data-sidebar='compact'] .desktop-navigation :is(.sidebar-brand, .sidebar-link, .sidebar-footer) {
+  grid-template-columns: 1fr;
+  justify-content: center;
+  justify-items: center;
+  padding-inline: var(--space-1);
+}
+
+[data-sidebar='compact'] .desktop-navigation :is(.sidebar-section-label, .sidebar-footer-label) {
+  display: none;
+}
+
+.workspace-header {
+  position: sticky;
+  z-index: 1;
+  inset-block-start: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  min-block-size: calc(var(--target-size) + var(--space-4));
+  padding: var(--space-2) var(--workspace-gutter);
+  border-block-end: var(--stroke) solid var(--border);
+  background: var(--surface);
+}
+
+.header-context {
+  display: flex;
+  align-items: center;
+  flex: 1 1 11rem;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.header-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 650;
+}
+
+.header-toggle, .drawer-close {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--target-size);
+  inline-size: var(--target-size);
+  block-size: var(--target-size);
+  padding: 0;
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 1.375rem;
+  line-height: 1;
+}
+
+.header-toggle:hover {
+  background: var(--surface-alt);
+}
+
+.header-connection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  min-inline-size: 0;
+}
+
+.connection-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-small);
+  font-weight: 650;
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+
+.connection-badge[data-connection='connected'] {
+  color: var(--success);
+  background: var(--success-soft);
+}
+
+.connection-badge[data-connection='error'] {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.connection-dot {
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.header-retry {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  min-block-size: var(--target-size);
+  padding: 0 var(--space-1);
+  font-size: var(--font-small);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.skip-link {
+  position: fixed;
+  z-index: 3;
+  inset-block-start: var(--space-2);
+  inset-inline-start: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+}
+
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+}
+
+/* The native modal isolates focus and takes only the width needed by the navigation. */
+.drawer-toggle {
+  display: none;
+}
+
+.navigation-drawer {
+  position: fixed;
+  inset-block: 0;
+  inset-inline: 0 auto;
+  max-inline-size: none;
+  max-block-size: none;
+  inline-size: min(100%, 20rem);
+  block-size: 100dvh;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  color: var(--nav-ink);
+  background: var(--nav-bg);
+}
+
+.navigation-drawer::backdrop {
+  background: rgb(20 33 58 / 55%);
+}
+
+.navigation-drawer .sidebar-brand {
+  padding-inline-end: calc(var(--target-size) + var(--space-2));
+}
+
+.drawer-close {
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: var(--space-3);
+  color: var(--nav-ink);
+  background: var(--nav-surface);
+  border-color: var(--nav-border);
+}
+
+/* Below this width the table and forms need the entire content column. */
+@media (max-width: 46rem) {
+  .workspace-shell, .workspace-shell[data-sidebar='compact'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .desktop-navigation, .sidebar-toggle {
+    display: none;
+  }
+
+  .drawer-toggle {
+    display: grid;
+  }
+}

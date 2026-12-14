@@ -1,6 +1,6 @@
 # Current development status
 
-Documentation snapshot: 2026-12-14. The API and test results below are based on the local Windows checkout and a fresh Python 3.12 environment. The engine table records observed behavior and open verification gaps.
+Documentation snapshot: 2026-12-14. Current verification uses the local Windows checkout with Python 3.12 and Node 26. The engine table records observed behavior and open verification gaps.
 
 ## Existing engine — observed code
 
@@ -19,11 +19,13 @@ Documentation snapshot: 2026-12-14. The API and test results below are based on 
 
 ## Tests and infrastructure
 
-- **API.** `backend/app/main.py` mounts the health and dataset routers at `/api`. `GET /api/health` returns the process status. `POST /api/datasets` validates multipart CSV uploads and returns a temporary UUID, metadata and preview. OpenAPI describes both routes.
+- **API.** `backend/app/main.py` mounts health and dataset routes at `/api`. The dataset API validates CSVs, reports current inventory and resource use, retrieves bounded previews and supports explicit deletion.
 - **F-003 baseline.** The health endpoint release passed all 121 tests in a fresh Python environment, including two new health contract tests.
 - **Setup.** A clean install from `requirements.txt` and `pip check` succeeded. The README documents the local API launch and health request.
-- **Frontend (F-004, F-005).** The React/Vite UI shows the API health state, uploads CSV files and displays metadata and the first ten rows. Target and task selection starts empty and resets after a successful replacement. Upload errors retain the current dataset and selections.
+- **Frontend workspace (F-025).** The routed shell includes Uploaded Data, draft management, experiment tabs and supporting pages. Each browser draft owns its dataset reference, target and task. Shared dataset inventory is authoritative on the backend. See [frontend design](frontend_design.md).
 - **F-005 verification.** The full local suite passed with 145 pytest cases, 11 Vitest cases, strict mypy on 44 files and a Vite production build. Dependency checks passed in the existing environment. CI already installs the added `python-multipart` dependency from `requirements.txt` and discovers the added tests. Headless Chrome verified health, real CSV upload through the Vite proxy, the preview and both task choices, including failed and successful replacement.
+- **F-025 browser verification.** Chrome 158 verified real uploads, independent drafts sharing a CSV, Back/Forward, a 61-column preview and deletion with a missing reference. Layouts were checked at 1440 × 1000, 1024 × 768, 768 × 1024, 390 × 844 and 320 × 640 CSS pixels and at 200% browser zoom. Keyboard navigation, drawer dismissal and local table scrolling were verified.
+- **F-025 automated verification.** All 150 pytest and 25 Vitest cases passed. Strict mypy checked 44 source files. Python dependency checks, an isolated locked npm install and the Vite production build succeeded. The existing CI jobs cover the updated lockfile and test suites.
 - **Continuous integration.** `.github/workflows/ci.yml` runs dependency checks, pytest and mypy with Python 3.12, plus a separate Node.js 24 job for a locked install, Vitest and the production build. The Python and frontend checks passed locally. A hosted run remains to be verified.
 
 ## Typing debt
@@ -42,7 +44,7 @@ Experiment routes and schemas, browser configuration and training, model export,
 - A default PreprocessingConfig is used when no configuration is given; verify it actually preserves usable raw features rather than assuming it is a universal no-op.
 - Current experiment results include only successes. User-visible structured failures require additional API/engine behavior.
 - Split/target validation and classification stratification policy are not finalized. Do not tune against the test set.
-- Uploaded datasets live in a single local API process. Eviction or restart expires their IDs. The CSV preview shows source values before pandas dtype inference and missing-value handling.
+- Uploaded datasets live in a single local API process until deletion or restart. Capacity exhaustion rejects additional uploads. Browser drafts disappear on page reload or close. The CSV preview shows source values before pandas dtype inference and missing-value handling.
 - Before public deployment, decide ownership, resource bounds, artifact cleanup, upload privacy and hosting. Serialization must never accept untrusted artifacts.
 
 ## Immediate next action

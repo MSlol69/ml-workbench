@@ -49,3 +49,9 @@ Use the FastAPI multipart form parser with a streamed request cap of 10 MiB plus
 Use a process-local FIFO store with UUIDv4 identifiers. Keep up to four datasets and 64 MiB of estimated DataFrame memory, evicting the oldest only on successful insertion. Allow one upload in progress per process. Pandas deep memory accounting estimates retained table contents; it is not a process memory limit. Use one local server worker. Eviction or a server restart invalidates its IDs. UUIDs identify datasets and confer no access control.
 
 Capture preview cells during CSV validation so leading zeroes, large integers and special numeric spellings remain readable as source text. Bound header names to 128 printable characters and preview text to 256 characters per cell. Python's CSV reader also enforces its default per-field parsing limit of 131,072 characters. Keep engine parsing and dtype inference in `Dataset`. The browser retains target/task choices in React state until a successful replacement or page reload. Validate training constraints when an experiment is submitted.
+
+## ADR-012 — URL workspace and shared dataset ownership (F-025)
+
+Use the approved React Router dependency in declarative mode. Keep the responsive shell and React Context above the routes. Drafts remain browser-session state, and each has a stable UUID and independent dataset reference, target and task. Future runs should own immutable execution snapshots and avoid mutating the target property of the shared Python Dataset.
+
+Keep the CSV validation and storage limits of ADR-011. Replace its FIFO policy with explicit deletion and reject uploads over remaining capacity. A server-owned inventory provides usage, limits, original file bytes, estimated DataFrame bytes and UTC timestamps. The frontend can display affected drafts before deletion because draft references are browser-owned. CPU and memory safeguards remain on the API. UUIDs are references in the local workspace.

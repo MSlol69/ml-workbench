@@ -95,6 +95,31 @@ The original GridSearch item is covered by F-013. The owner should review the mi
 - Related requirements: NFR-003, NFR-008.
 - Verification: Strict CI type checking covers 41 files. The full audit retains five findings in the deferred optional-value contracts. All 121 pytest cases, the environment check, and `pip check` passed locally.
 
+### F-023 — Searchable, compact column selection
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: A wide CSV makes the target column hard to find in a long list. The selector should leave room for the dataset controls and preview.
+- Proposed acceptance criteria: Search target columns by name, show a clear empty result, and select a match with the keyboard or pointer. Keep the results in a height-limited, scrollable area on small and large screens. Keep the selected column visible when the search closes.
+- F-025 delivers column filtering and selection with a native picker inside experiment Data tabs.
+
+### F-024 — Switch between uploaded CSV datasets
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: The browser displays a single active upload. Users should be able to revisit another uploaded file without uploading it again while it is still available.
+- Proposed acceptance criteria: Show a compact list of uploaded datasets and let users switch the active preview. Distinguish uploads with identical filenames and keep target/task selections associated with their dataset IDs. Explain when a dataset has expired and offer re-upload.
+- Open decision: Evaluate how the UI discovers available datasets and recognizes eviction or a server restart. Reuse the bounded temporary store where practical.
+- F-025 covers navigation among resident uploads through server-backed inventory and experiment-specific selections. Explicit deletion replaces eviction.
+
+### F-025 — Frontend workspace architecture and navigation
+
+- Status: Done
+- Priority: P0, before F-006
+- Rationale: Establish a responsive workspace that can support independent experiments and shared uploaded datasets.
+- Acceptance criteria: See [workspace acceptance criteria](requirements.md#f-025-workspace-acceptance-criteria) for dataset inventory, draft management and navigation. Related requirements are REQ-001–003, REQ-017–018, NFR-002–005 and NFR-008.
+- Completion evidence: 150 pytest cases, 25 Vitest cases, strict mypy, dependency checks and the production build passed locally. Chrome verified the integrated workflow, responsive layouts and keyboard navigation. See [frontend design](frontend_design.md) and [project status](project_status.md).
+
 ## New entry template
 
 ```markdown

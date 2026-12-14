@@ -1,0 +1,96 @@
+/* Keep forms and meters compact, with the upload status occupying its own row. */
+.upload-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.upload-form > p {
+  grid-column: 1 / -1;
+}
+
+.storage-meters,
+.experiment-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: var(--space-4);
+}
+
+.storage-meters {
+  margin-block: var(--space-4);
+}
+
+.storage-meters progress {
+  inline-size: 100%;
+  min-block-size: 0.75rem;
+  accent-color: var(--accent);
+}
+
+.dataset-id {
+  display: block;
+  font-weight: 400;
+}
+
+/* Preserve the context as a compact strip. Long text wraps within each field. */
+.experiment-summary {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.experiment-summary dt {
+  color: var(--muted);
+}
+
+.experiment-summary dd {
+  margin-inline-start: 0;
+  font-weight: 600;
+}
+
+.task-label {
+  text-transform: capitalize;
+}
+
+/* Keep tab navigation in one independently scrollable line on narrow screens. */
+.experiment-tabs {
+  display: flex;
+  max-inline-size: 100%;
+  overflow-x: auto;
+  border-block-end: var(--stroke) solid var(--border);
+  padding: var(--space-1);
+}
+
+.experiment-tabs a {
+  flex: none;
+  padding: var(--space-2) var(--space-3);
+  color: var(--muted);
+  text-decoration: none;
+  border-block-end: 0.125rem solid transparent;
+}
+
+.experiment-tabs a[aria-current='page'] {
+  border-block-end-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.preview-scroll {
+  max-block-size: 27rem;
+}
+
+.preview-table :is(th, td) {
+  min-inline-size: 7rem;
+  max-inline-size: 18rem;
+  white-space: pre-wrap;
+}
+
+.dialog-form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (max-width: 32rem) {
+  .upload-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -4,7 +4,7 @@ ML Workbench is a Python-based machine learning project being developed into a w
 
 ## Project status
 
-**In development — CSV workflow available.** The Python engine handles datasets, preprocessing, training and evaluation. The React frontend checks its connection to FastAPI and supports CSV upload, preview and target/task selection. Browser training and model download are planned.
+**In development — multi-experiment workspace available.** The React frontend manages shared CSV uploads and independent experiment drafts with dataset previews, target and task selection. The Python engine handles preprocessing, training and evaluation. Browser training and model download are planned.
 
 ### Existing engine capabilities
 
@@ -23,7 +23,7 @@ ML Workbench is a Python-based machine learning project being developed into a w
 
 ## Technology
 
-The engine uses Python, pandas and scikit-learn. The API uses FastAPI, Uvicorn and `python-multipart` for file uploads, with pytest and HTTPX for testing. The frontend uses React, JavaScript and Vite, with Vitest and React Testing Library for UI tests. GitHub Actions runs the Python checks, frontend tests and frontend build. Docker, MySQL and advanced hyperparameter optimization are planned for later phases.
+The engine uses Python, pandas and scikit-learn. The API uses FastAPI, Uvicorn and `python-multipart` for file uploads, with pytest and HTTPX for testing. The frontend uses React, React Router, JavaScript and Vite, with Vitest and React Testing Library for UI tests. GitHub Actions runs the Python checks, frontend tests and frontend build. Docker, MySQL and advanced hyperparameter optimization are planned for later phases.
 
 ## Development
 
@@ -64,7 +64,7 @@ npm ci
 npm run dev
 ```
 
-Open [the local workbench](http://127.0.0.1:5173). The page checks the API on load. If it reports a connection error, check that FastAPI is running on port 8000 and reload the page.
+Open [the local workbench](http://127.0.0.1:5173). The header checks the API on load. If it reports a connection error, check that FastAPI is running on port 8000 and use **Retry connection**.
 
 From `frontend/`, run the same frontend checks as CI.
 
@@ -73,22 +73,24 @@ npm test
 npm run build
 ```
 
-Vite forwards `/api` requests to FastAPI during local development. The build writes static assets to `frontend/dist/`. To use that build outside the dev server, the host must serve the assets and route `/api` to FastAPI on the same origin.
+Vite forwards `/api` requests to FastAPI during local development. The build writes static assets to `frontend/dist/`. To use that build outside the dev server, serve those assets, send UI paths such as `/experiments` to `index.html`, and proxy `/api` to FastAPI on the same origin.
 
 The project uses AI-assisted development with requirement-based tests, explicit scope and human review. See [AGENTS.md](AGENTS.md) for the development workflow.
 
 ### Try the CSV workflow
 
 1. Start FastAPI and Vite using the commands above, then open the local workbench.
-2. Choose the [synthetic orders CSV](examples/demo-orders.csv) and click **Upload CSV**. The app shows 12 rows, four columns and the first ten rows.
-3. Select `returned` and **Classification**, or select `total_eur` and **Regression**. Uploading another valid CSV resets both selections.
+2. In **Uploaded Data**, choose the [synthetic orders CSV](examples/demo-orders.csv) and click **Upload CSV**.
+3. Click **New Experiment** and choose the file on the **Data** tab. Inspect the first ten rows of twelve and select `returned` and **Classification**.
+4. Create another draft referencing the same file and select `total_eur` and **Regression**. Switch between them using **All Experiments** or the sidebar.
 
-Use a comma-delimited UTF-8 `.csv` with a header and at least one data row. The limits are 10 MiB, 100,000 rows, 100 columns and 1,000,000 cells. The preview shows source text before dtype inference. This workflow runs locally with one API worker. Uploaded datasets are temporary, and target/task compatibility is validated in the later experiment workflow. See [upload and storage decisions](docs/decisions.md#adr-011--local-csv-upload-and-dataset-lifetime-f-005).
+Use a comma-delimited UTF-8 `.csv` with a header and at least one data row. The limits are 10 MiB, 100,000 rows, 100 columns and 1,000,000 cells. The preview shows source text before dtype inference. The local API holds up to four datasets and 64 MiB of estimated DataFrame memory until deletion or API restart. Drafts are temporary in the current page and disappear on reload or tab close. See [workspace design](docs/frontend_design.md) for the architecture and upcoming workflow.
 
 ## Documentation
 
 - [Requirements](docs/requirements.md)
 - [Architecture](docs/architecture.md)
+- [Frontend design](docs/frontend_design.md)
 - [Roadmap](docs/roadmap.md)
 - [Feature backlog](docs/backlog.md)
 - [Current development status](docs/project_status.md)

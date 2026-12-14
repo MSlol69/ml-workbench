@@ -23,12 +23,23 @@ Deliver a browser-based workbench for supervised classification and regression e
 | REQ-011 | Export selected model | Any successful result can be selected and downloaded as a fitted preprocessing-plus-estimator pipeline, regardless of rank. A reload in a compatible trusted environment can predict from raw feature inputs. Invalid or expired result IDs give a clear error. Document dependencies and unsafe deserialization risks. |
 | REQ-012 | Browser workflow | A user can complete upload, target/configuration selection, training, comparison and download without using Python or the API manually. Loading, error, empty and success states are shown. |
 | REQ-013 | Experiment isolation | Results and downloaded artifacts are associated with their originating experiment/session; stale or mismatched identifiers are rejected. Do not expose one user's data to another. The initial storage model may be temporary and single-user if documented and deployment is restricted accordingly. |
+| REQ-017 | Manage shared datasets | The API lists available datasets, returns metadata, preview and storage usage, and lets the user delete datasets. Uploads exceeding capacity preserve existing datasets. |
+| REQ-018 | Manage independent experiment drafts | Create, rename, duplicate and delete drafts with stable identities. Each draft preserves its own dataset, target and task while navigating the workspace. |
 
 ### F-005 acceptance criteria
+
+These describe the first upload slice. F-025 supersedes its single-dataset browser layout and selection reset behavior.
 
 - **REQ-001.** A multipart POST with exactly one `file` part accepts a non-empty, comma-delimited `.csv` with UTF-8 encoding, optional BOM and a header. The API returns HTTP 201 and a UUID, safe display filename, row and column counts, ordered column names and the first ten data rows at most.
 - **REQ-001.** Uploads are limited to 10 MiB of file data, 100,000 rows, 100 columns and 1,000,000 data cells. Reject invalid encoding, missing data, blank or duplicate header labels and inconsistent row widths with actionable errors. Preview values preserve CSV text, represent empty fields as JSON null and truncate long text to 256 characters.
 - **REQ-002 / REQ-003.** The browser offers the uploaded columns and explicit classification/regression choices. Both start unset and reset on successful replacement. A failed replacement leaves the current dataset and selections available. Target validity against a submitted dataset, usable features, missing target values, split feasibility and task/model compatibility are checked when later experiment flows use the selection.
+
+### F-025 workspace acceptance criteria
+
+- Manage uploaded CSVs on a dedicated page. Use server-provided inventory and limits, and distinguish uploaded file bytes from estimated DataFrame memory. Deleting a referenced dataset requires confirmation that names the affected drafts. Deleted or missing references can be replaced inside the draft.
+- Open each draft through named URLs for data, preprocessing, models, training and results. Root opens Uploaded Data. Browser history and unknown URLs or IDs behave predictably. Draft duplication copies editable selections with a fresh ID. Show only implemented statuses and actions.
+- Choose any resident dataset in a draft. Choose a searchable target and an explicit task type privately within that draft, even when other drafts use the same CSV. A changed dataset resets its target. Display an independent, bounded preview and the feature count when a target is selected.
+- Keep navigation and actions usable with keyboard input and touch, in narrow layouts and at increased zoom. Keep wide previews inside horizontally scrollable containers.
 
 ## Non-functional requirements
 

@@ -1,17 +1,32 @@
-"""Receive exactly one bounded multipart CSV upload."""
+"""Expose the bounded CSV inventory, upload and removal operations."""
 
 from asyncio import Lock
 from ntpath import basename
+from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Message
 
-from ..core.dataset_store import DatasetStorageLimit, DatasetStore
-from ..schemas.dataset import DatasetResponse
-from ..services.dataset_upload import InvalidCSV, MAX_FILE_BYTES, UploadLimit, parse_csv
+from ..core.dataset_store import DatasetStorageFull, DatasetStorageLimit, DatasetStore
+from ..schemas.dataset import (
+    DatasetInventory,
+    DatasetMetadata,
+    DatasetResponse,
+    DatasetStorageUsage,
+    DatasetUploadLimits,
+)
+from ..services.dataset_upload import (
+    MAX_CELLS,
+    MAX_COLUMNS,
+    MAX_FILE_BYTES,
+    MAX_ROWS,
+    InvalidCSV,
+    UploadLimit,
+    parse_csv,
+)
 
 router = APIRouter()
 store = DatasetStore()
@@ -20,6 +35,75 @@ upload_lock = Lock()
 MAX_REQUEST_BYTES = MAX_FILE_BYTES + 64 * 1024
 FILE_LIMIT_DETAIL = "The CSV file may be at most 10 MiB."
 FORM_DETAIL = "Send exactly one CSV file in the 'file' field."
+MISSING_DATASET_DETAIL = "This dataset is no longer available. Upload the CSV again or select another dataset."
+
+
+@router.get("/datasets")
+async def list_datasets(response: Response) -> DatasetInventory:
+    """List current uploads and report storage and upload limits.
+
+    Args:
+        response: Outgoing response used to disable browser caching.
+
+    Returns:
+        A snapshot of the current inventory, resource use and capacities.
+    """
+    response.headers["Cache-Control"] = "no-store"
+    entries = store.list()
+    return DatasetInventory(
+        datasets=[DatasetMetadata.model_validate(entry, from_attributes=True) for entry in entries],
+        storage=DatasetStorageUsage(
+            dataset_count=len(entries),
+            max_datasets=store.max_datasets,
+            estimated_memory_bytes=store.estimated_memory_bytes,
+            max_memory_bytes=store.max_bytes,
+        ),
+        limits=DatasetUploadLimits(
+            max_file_bytes=MAX_FILE_BYTES,
+            max_rows=MAX_ROWS,
+            max_columns=MAX_COLUMNS,
+            max_cells=MAX_CELLS,
+        ),
+    )
+
+
+@router.get("/datasets/{dataset_id}", responses={404: {"description": "Dataset unavailable"}})
+async def get_dataset(dataset_id: UUID, response: Response) -> DatasetResponse:
+    """Retrieve a resident dataset's metadata and source preview.
+
+    Args:
+        dataset_id: UUID returned when the dataset was uploaded.
+        response: Outgoing response used to disable browser caching.
+
+    Returns:
+        The requested dataset's metadata and preview.
+
+    Raises:
+        HTTPException: The dataset has expired or does not exist.
+    """
+    entry = store.get(dataset_id)
+    if entry is None:
+        raise HTTPException(404, MISSING_DATASET_DETAIL, headers={"Cache-Control": "no-store"})
+    response.headers["Cache-Control"] = "no-store"
+    return DatasetResponse.model_validate(entry, from_attributes=True)
+
+
+@router.delete(
+    "/datasets/{dataset_id}",
+    status_code=204,
+    responses={404: {"description": "Dataset unavailable"}},
+)
+async def delete_dataset(dataset_id: UUID) -> None:
+    """Remove a resident dataset and release its estimated storage allocation.
+
+    Args:
+        dataset_id: UUID returned when the dataset was uploaded.
+
+    Raises:
+        HTTPException: The dataset has expired or does not exist.
+    """
+    if not store.delete(dataset_id):
+        raise HTTPException(404, MISSING_DATASET_DETAIL)
 
 
 @router.post(
@@ -42,23 +126,25 @@ FORM_DETAIL = "Send exactly one CSV file in the 'file' field."
     },
     responses={
         400: {"description": "Malformed multipart upload or incorrect file field"},
+        409: {"description": "The dataset store has reached its count or remaining memory limit"},
         413: {"description": "Upload or parsed dataset exceeds a resource limit"},
         415: {"description": "Unsupported upload format"},
         422: {"description": "The CSV contents are invalid"},
         429: {"description": "Another upload is in progress"},
     },
 )
-async def upload_dataset(request: Request) -> DatasetResponse:
+async def upload_dataset(request: Request, response: Response) -> DatasetResponse:
     """Validate, parse and retain one CSV, returning its identifier and preview.
 
     Args:
         request: Multipart request containing a single file part.
+        response: Outgoing response used to disable browser caching.
 
     Returns:
         Metadata describing the retained dataset.
 
     Raises:
-        HTTPException: The upload format, contents, size or concurrency is invalid.
+        HTTPException: The upload fails validation or the dataset cannot be stored.
     """
     content_type = request.headers.get("content-type", "").partition(";")[0].strip().lower()
     if content_type != "multipart/form-data":
@@ -100,6 +186,7 @@ async def upload_dataset(request: Request) -> DatasetResponse:
                     raise HTTPException(422, "Use a filename with at most 255 printable characters.")
                 if upload.size > MAX_FILE_BYTES:
                     raise UploadLimit(FILE_LIMIT_DETAIL)
+                original_size_bytes = upload.size
                 parsed = await run_in_threadpool(parse_csv, upload.file, filename)
         except StarletteHTTPException as exc:
             if exc.status_code == 400:
@@ -111,15 +198,15 @@ async def upload_dataset(request: Request) -> DatasetResponse:
             raise HTTPException(422, str(exc)) from exc
 
         try:
-            dataset_id = store.add(parsed.dataset)
+            entry = store.add(
+                parsed.dataset,
+                original_size_bytes=original_size_bytes,
+                columns=parsed.columns,
+                preview=parsed.preview,
+            )
+        except DatasetStorageFull as exc:
+            raise HTTPException(409, str(exc)) from exc
         except DatasetStorageLimit as exc:
             raise HTTPException(413, str(exc)) from exc
-        rows, columns = parsed.dataset.data.shape
-        return DatasetResponse(
-            dataset_id=dataset_id,
-            filename=filename,
-            row_count=rows,
-            column_count=columns,
-            columns=parsed.columns,
-            preview=parsed.preview,
-        )
+        response.headers["Cache-Control"] = "no-store"
+        return DatasetResponse.model_validate(entry, from_attributes=True)

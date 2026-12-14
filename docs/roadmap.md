@@ -12,6 +12,7 @@ Reach a credible, demonstrable portfolio MVP quickly so the owner can apply for 
 | 1 — Engine readiness | Minimal reliable classification/regression workflow | Common holdout, safe preprocessing, metrics and failure handling verified by requirement-based tests | F-002, F-017–020 as applicable |
 | 2 — Web skeleton (complete locally) | FastAPI and React/Vite connected | Backend starts, frontend starts/builds, health check works, basic tests run | F-003, F-004 |
 | 3 — First vertical slice (complete locally) | CSV upload and selection | Browser uploads demo CSV, shows preview, selects target/task and handles invalid input | F-005 |
+| 3.1 — Workspace foundation (complete locally) | Routed multi-experiment workspace | Manage shared uploads, preserve draft-specific selections and verify keyboard and responsive layouts | F-025 |
 | 4 — Training configuration | User controls models and preprocessing | Valid configurations can be submitted through the UI; unsupported values rejected | F-006 |
 | 5 — Comparison | End-to-end model training | Multiple candidates evaluated on shared split; table/chart shows metrics and failures with stable IDs | F-007 |
 | 6 — Export | Full functional MVP | Any successful fitted pipeline can be downloaded and reloaded in a trusted compatible environment | F-008 |
@@ -30,4 +31,4 @@ A public demo is a separate release decision; a local demonstration and screensh
 
 ## Next implementation task (phase 4)
 
-F-006 adds model and preprocessing selection and validates supported settings against an API catalog. F-005 already provides CSV upload, preview and local target/task selection.
+F-006 adds model and preprocessing selection and validates supported settings against an API catalog. F-025 provides the routed tabs, shared dataset management and independent drafts used by that configuration.

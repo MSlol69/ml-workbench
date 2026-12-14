@@ -1,14 +1,27 @@
 import asyncio
 from collections.abc import AsyncIterator
-from uuid import UUID
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.app.api import datasets as dataset_api
+from backend.app.core.dataset_store import DatasetStore
 from backend.app.main import app
 
 FILE_LIMIT = 10 * 1024 * 1024
+
+
+@pytest.fixture(autouse=True)
+def isolate_dataset_store(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Start each request test with an empty backend dataset inventory.
+
+    Args:
+        monkeypatch: Restores the application store after each test.
+    """
+    monkeypatch.setattr(dataset_api, "store", DatasetStore())
 
 
 @pytest.fixture
@@ -209,3 +222,116 @@ def test_req001_documents_the_multipart_contract(client: TestClient) -> None:
     assert request_schema["properties"]["file"]["format"] == "binary"
     response_schema = operation["responses"]["201"]["content"]["application/json"]["schema"]
     assert response_schema["$ref"].endswith("/DatasetResponse")
+
+
+def test_req017_lists_metadata_limits_and_independent_uploads(client: TestClient) -> None:
+    """Give the workspace an authoritative inventory without embedding table previews."""
+    initial = client.get("/api/datasets")
+    assert initial.status_code == 200
+    assert initial.headers["cache-control"].lower() == "no-store"
+    assert initial.json() == {
+        "datasets": [],
+        "storage": {
+            "dataset_count": 0,
+            "max_datasets": 4,
+            "estimated_memory_bytes": 0,
+            "max_memory_bytes": 64 * 1024 * 1024,
+        },
+        "limits": {
+            "max_file_bytes": FILE_LIMIT,
+            "max_rows": 100_000,
+            "max_columns": 100,
+            "max_cells": 1_000_000,
+        },
+    }
+
+    before_upload = datetime.now(UTC)
+    csv = b"feature,target\n1,yes\n"
+    responses = [
+        client.post("/api/datasets", files={"file": ("sample.csv", contents)})
+        for contents in (csv, b"number,price\n3,90\n5,99\n")
+    ]
+    assert [response.status_code for response in responses] == [201, 201]
+    first, second = [response.json() for response in responses]
+
+    inventory = client.get("/api/datasets").json()
+    assert inventory["storage"]["dataset_count"] == 2
+    assert inventory["storage"]["estimated_memory_bytes"] == sum(
+        entry["estimated_memory_bytes"] for entry in inventory["datasets"]
+    )
+    assert {entry["dataset_id"] for entry in inventory["datasets"]} == {
+        first["dataset_id"], second["dataset_id"]
+    }
+    assert first["dataset_id"] != second["dataset_id"]
+    assert first["original_size_bytes"] == len(csv)
+    assert first["estimated_memory_bytes"] > 0
+    timestamp = datetime.fromisoformat(first["uploaded_at"])
+    assert timestamp.utcoffset() == before_upload.utcoffset()
+    assert before_upload <= timestamp <= datetime.now(UTC)
+    assert inventory["datasets"][0] == {
+        key: value for key, value in first.items() if key not in {"columns", "preview"}
+    }
+
+    detail = client.get(f"/api/datasets/{first['dataset_id']}")
+    assert detail.status_code == 200
+    assert detail.headers["cache-control"].lower() == "no-store"
+    assert detail.json() == first
+    assert detail.json()["preview"] == [["1", "yes"]]
+
+
+def test_req017_rejects_full_inventory_until_explicit_deletion(client: TestClient) -> None:
+    """Keep all existing IDs intact and release storage only by explicit deletion."""
+    files = {"file": ("sample.csv", b"feature,target\n1,yes\n")}
+    uploads = [client.post("/api/datasets", files=files) for _ in range(4)]
+    assert all(response.status_code == 201 for response in uploads)
+    before_rejection = client.get("/api/datasets").json()
+
+    rejected = client.post("/api/datasets", files=files)
+    assert rejected.status_code == 409
+    assert "delete" in rejected.json()["detail"].lower()
+    assert client.get("/api/datasets").json() == before_rejection
+
+    first = uploads[0].json()
+    removed = client.delete(f"/api/datasets/{first['dataset_id']}")
+    assert removed.status_code == 204
+    assert removed.content == b""
+    assert client.get(f"/api/datasets/{first['dataset_id']}").status_code == 404
+    after_deletion = client.get("/api/datasets").json()
+    assert after_deletion["datasets"] == before_rejection["datasets"][1:]
+    assert after_deletion["storage"]["dataset_count"] == 3
+    assert after_deletion["storage"]["estimated_memory_bytes"] == (
+        before_rejection["storage"]["estimated_memory_bytes"] - first["estimated_memory_bytes"]
+    )
+    assert client.post("/api/datasets", files=files).status_code == 201
+
+
+def test_req017_rejects_uploads_exceeding_remaining_or_total_memory(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reject uploads at both memory limits while leaving earlier datasets intact."""
+    files = {"file": ("demo.csv", b"a,b\n1,yes\n")}
+    estimate = client.post("/api/datasets", files=files).json().get("estimated_memory_bytes")
+    assert isinstance(estimate, int)
+    monkeypatch.setattr(dataset_api, "store", DatasetStore(max_bytes=estimate))
+
+    first = client.post("/api/datasets", files=files)
+    assert first.status_code == 201
+    before_rejection = client.get("/api/datasets").json()
+    assert before_rejection["storage"]["max_memory_bytes"] == estimate
+    assert before_rejection["storage"]["estimated_memory_bytes"] == estimate
+    assert client.post("/api/datasets", files=files).status_code == 409
+    oversized = {"file": ("wide.csv", b"a,b\n" + b"1,yes\n" * 50)}
+    assert client.post("/api/datasets", files=oversized).status_code == 413
+    assert client.get("/api/datasets").json() == before_rejection
+    assert client.get(f"/api/datasets/{first.json()['dataset_id']}").json() == first.json()
+
+
+@pytest.mark.parametrize("method", ["GET", "DELETE"])
+def test_req017_distinguishes_invalid_and_missing_dataset_ids(
+    client: TestClient, method: str
+) -> None:
+    """Validate path IDs and report a safe, actionable error for expired references."""
+    missing = client.request(method, f"/api/datasets/{uuid4()}")
+    assert missing.status_code == 404
+    assert "no longer available" in missing.json()["detail"]
+    assert client.request(method, "/api/datasets/sample.csv").status_code == 422

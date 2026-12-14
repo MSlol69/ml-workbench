@@ -1,0 +1,104 @@
+/* Global tokens keep colors, spacing and interaction sizes consistent across features. */
+:root {
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color: #17243b;
+  background-color: #f3f5f9;
+
+  --canvas: #f3f5f9;
+  --surface: #fff;
+  --surface-alt: #f8fafc;
+  --ink: #17243b;
+  --muted: #52617a;
+  --border: #d7dfeb;
+  --control-border: #8c9ab0;
+  --accent: #2058bf;
+  --accent-hover: #19499d;
+  --accent-soft: #eaf1ff;
+  --success: #176345;
+  --success-soft: #e5f5ec;
+  --warning: #80530d;
+  --warning-soft: #fff3d8;
+  --danger: #a12634;
+  --danger-soft: #fcecef;
+  --focus: #2672e8;
+  --nav-bg: #14213a;
+  --nav-surface: #202f4d;
+  --nav-ink: #f3f6fc;
+  --nav-muted: #aebdd6;
+  --nav-active: #c5d8ff;
+  --nav-focus: #91b6ff;
+  --nav-border: #33425f;
+
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-7: 2rem;
+  --space-8: 2.5rem;
+  --radius-sm: 0.375rem;
+  --radius: 0.625rem;
+  --radius-pill: 100rem;
+  --shadow: 0 0.125rem 0.375rem rgb(20 33 58 / 6%);
+  --stroke: 0.0625rem;
+  --focus-width: 0.15rem;
+  --target-size: 2.75rem;
+  --sticky-clearance: calc(2 * var(--target-size) + var(--space-6));
+  --font-small: 0.875rem;
+  --font-caption: 0.75rem;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button, input, select {
+  font: inherit;
+}
+
+:where(h1, h2, h3, p, dl, dd) {
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(1.65rem, 3vw, 2.125rem);
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+}
+
+h2 {
+  font-size: 1.125rem;
+  letter-spacing: -0.015em;
+}
+
+h3 {
+  font-size: 1rem;
+}
+
+a {
+  color: var(--accent);
+  text-underline-offset: 0.2em;
+}
+
+/* Preserve visible keyboard focus on light content and dark navigation surfaces. */
+:focus-visible {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-width);
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: var(--stroke);
+  block-size: var(--stroke);
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
