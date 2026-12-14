@@ -1,0 +1,44 @@
+/* Page defaults define typography and colors inherited by the UI. */
+:root {
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: #172635;
+  background: #f3f6f9;
+}
+
+body {
+  margin: 0;
+}
+
+/* Center the content and let the page padding scale within fixed bounds. */
+main {
+  max-width: 42rem;
+  margin-inline: auto;
+  padding: clamp(1.25rem, 5vw, 3rem);
+}
+
+h1 {
+  margin: 0 0 1.25rem;
+}
+
+/* Group the connection heading and message in a single panel. */
+section {
+  padding: 1.25rem;
+  background: #fff;
+  border: 1px solid #d5dfe8;
+  border-radius: 0.5rem;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+p {
+  margin: 0.5rem 0 0;
+}
+
+/* The alert role supplies semantics and also gives the error message its color. */
+[role='alert'] {
+  color: #a32121;
+}

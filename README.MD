@@ -4,7 +4,7 @@ ML Workbench is a Python-based machine learning project being developed into a w
 
 ## Project status
 
-**In development — ML engine and initial API.** The Python engine handles datasets, preprocessing, training and evaluation. The FastAPI application exposes `GET /api/health`. Dataset upload, browser training and model download are planned.
+**In development — ML engine and web foundation.** The Python engine handles datasets, preprocessing, training and evaluation. The React frontend displays its connection to FastAPI using `GET /api/health`. Dataset upload, browser training and model download are planned.
 
 ### Existing engine capabilities
 
@@ -23,9 +23,11 @@ ML Workbench is a Python-based machine learning project being developed into a w
 
 ## Technology
 
-The engine uses Python, pandas and scikit-learn. The API uses FastAPI and Uvicorn, with pytest and HTTPX for testing. The planned frontend uses React, JavaScript and Vite. Vitest, GitHub Actions and Docker are planned. MySQL and advanced hyperparameter optimization are deferred until the core workflow is demonstrable.
+The engine uses Python, pandas and scikit-learn. The API uses FastAPI and Uvicorn, with pytest and HTTPX for testing. The frontend uses React, JavaScript and Vite, with Vitest and React Testing Library for UI tests. GitHub Actions runs the Python checks, frontend tests and frontend build. Docker, MySQL and advanced hyperparameter optimization are planned for later phases.
 
 ## Development
+
+### Backend
 
 From the repository root, install the Python dependencies and run the same checks as CI. The setup was verified on Windows with Python 3.12.
 
@@ -49,6 +51,29 @@ From a second PowerShell terminal, call the health endpoint. Expect HTTP `200` a
 Invoke-WebRequest -UseBasicParsing -Uri http://127.0.0.1:8000/api/health |
     Select-Object StatusCode, Content
 ```
+
+### Frontend
+
+Use Node.js 24.15 or later in the 24.x line (used by CI), or Node.js 26.x, with npm. If you use NVM, select an installed version and verify that `node --version` and `npm --version` both work. On Windows, use `npm.cmd` in place of `npm` if PowerShell blocks the npm script.
+
+Keep the API running on port 8000. In a separate terminal, install the frontend dependencies from the lockfile and start Vite.
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+Open [the local workbench](http://127.0.0.1:5173). The page checks the API on load. If it reports a connection error, check that FastAPI is running on port 8000 and reload the page.
+
+From `frontend/`, run the same frontend checks as CI.
+
+```powershell
+npm test
+npm run build
+```
+
+Vite forwards `/api` requests to FastAPI during local development. The build writes static assets to `frontend/dist/`. To use that build outside the dev server, the host must serve the assets and route `/api` to FastAPI on the same origin.
 
 The project uses AI-assisted development with requirement-based tests, explicit scope and human review. See [AGENTS.md](AGENTS.md) for the development workflow.
 

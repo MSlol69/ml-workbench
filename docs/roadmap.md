@@ -10,7 +10,7 @@ Reach a credible, demonstrable portfolio MVP quickly so the owner can apply for 
 | --- | --- | --- | --- |
 | 0 — Baseline | Controlled workflow and reproducible environment | Installable Python dependencies, verified existing pytest baseline, local Git state inspected, documentation reconciled | F-001 |
 | 1 — Engine readiness | Minimal reliable classification/regression workflow | Common holdout, safe preprocessing, metrics and failure handling verified by requirement-based tests | F-002, F-017–020 as applicable |
-| 2 — Web skeleton | FastAPI and React/Vite connected | Backend starts, frontend starts/builds, health check works, basic tests run | F-003, F-004 |
+| 2 — Web skeleton (complete locally) | FastAPI and React/Vite connected | Backend starts, frontend starts/builds, health check works, basic tests run | F-003, F-004 |
 | 3 — First vertical slice | CSV upload and selection | Browser uploads demo CSV, shows preview, selects valid target/task and handles invalid input | F-005 |
 | 4 — Training configuration | User controls models and preprocessing | Valid configurations can be submitted through the UI; unsupported values rejected | F-006 |
 | 5 — Comparison | End-to-end model training | Multiple candidates evaluated on shared split; table/chart shows metrics and failures with stable IDs | F-007 |
@@ -20,7 +20,7 @@ Reach a credible, demonstrable portfolio MVP quickly so the owner can apply for 
 | 9 — ML expansion | Improved evaluation/tuning | Cross-validation and bounded search with no holdout leakage | F-012, F-013 |
 | 10 — Persistence and extras | Saved experiments and further features | Requirements and ownership/lifecycle design agreed first | F-014, approved proposals |
 
-Phase 0 is the immediate next task. Phases 1 and 2 can overlap if the verified engine supports a minimal vertical slice. Avoid making engine completion a prerequisite for all UI work. Add tests alongside each feature; establish basic CI early once commands are reproducible rather than deferring all verification to phase 7.
+The documented baseline and local web skeleton are in place. Continue engine verification alongside browser features where their requirements overlap. Add tests alongside each feature and extend CI as checks become reproducible.
 
 ## MVP acceptance gate
 
@@ -28,6 +28,6 @@ A clean checkout can be set up and launched by following the README. A user can 
 
 A public demo is a separate release decision; a local demonstration and screenshots are acceptable while hosting safety and costs are unresolved. Do not delay applications solely for deferred scope. Be explicit about what is implemented versus planned in application materials.
 
-## Next implementation task (phase 0)
+## Next implementation task (phase 3)
 
-Inspect the local repository and actual Git diff; compare with `project_status.md`. Determine Python and Node/npm versions, inspect dependency declarations and test structure, and run the existing pytest suite. Record baseline failures without hiding them. Propose minimal reproducible dependency/setup changes and a small first implementation scope. Do not start the UI scaffold or broad refactoring until the baseline and task scope are understood.
+F-005 adds the first browser-facing CSV workflow. Define the upload limits and response schema, then verify upload validation, preview and target/task selection through the API and UI.

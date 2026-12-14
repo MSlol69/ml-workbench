@@ -22,7 +22,8 @@ Documentation snapshot: 2026-12-14. The API and test results below are based on 
 - **API.** `backend/app/main.py` mounts the health router at `/api`. A local Uvicorn server returned HTTP `200` and `{"status":"ok"}` for `GET /api/health`. The generated OpenAPI document includes the route and response schema.
 - **Tests.** All 119 existing Python tests passed before implementation. The full suite passed in a fresh environment with 121 tests, including the two new health contract tests. The clean run reported deprecation warnings for the HTTPX test client and an OpenTelemetry import, plus the existing logistic regression convergence warning.
 - **Setup.** A clean install from `requirements.txt` and `pip check` succeeded. The README documents the local API launch and health request.
-- **Continuous integration.** `.github/workflows/ci.yml` runs `pip check`, the full pytest suite, and mypy on pushes and pull requests using Windows and Python 3.12. The commands passed locally in a clean environment. A hosted run remains to be verified once the workflow is on GitHub.
+- **Frontend (F-004).** The React/Vite shell shows loading, connected and error states for the FastAPI health check. Five Vitest tests passed and the production build succeeded. A local headless Chrome smoke test verified the connected state through the Vite proxy and the connection error after stopping FastAPI.
+- **Continuous integration.** `.github/workflows/ci.yml` runs dependency checks, pytest and mypy with Python 3.12, plus a separate Node.js 24 job for a locked install, Vitest and the production build. The Python and frontend checks passed locally. A hosted run remains to be verified.
 
 ## Typing debt
 
@@ -32,7 +33,7 @@ F-022 reduced the repository-wide strict mypy audit from 191 findings to five. T
 
 ## Planned work
 
-Dataset and experiment routes and schemas, React/Vite UI, browser/API integration, model export, temporary artifact ownership and lifecycle, Docker packaging, cross-validation, GridSearchCV and MySQL persistence.
+Dataset and experiment routes and schemas, browser upload and training workflows, model export, temporary artifact ownership and lifecycle, Docker packaging, cross-validation, GridSearchCV and MySQL persistence.
 
 ## Current risks / open checks
 
@@ -40,9 +41,8 @@ Dataset and experiment routes and schemas, React/Vite UI, browser/API integratio
 - A default PreprocessingConfig is used when no configuration is given; verify it actually preserves usable raw features rather than assuming it is a universal no-op.
 - Current experiment results include only successes. User-visible structured failures require additional API/engine behavior.
 - Split/target validation and classification stratification policy are not finalized. Do not tune against the test set.
-- Verify Node/npm and frontend setup when starting the React/Vite work.
 - Before public deployment, decide ownership, resource bounds, artifact cleanup, upload privacy and hosting. Serialization must never accept untrusted artifacts.
 
 ## Immediate next action
 
-The backend health check is complete. The roadmap's next web milestone includes the React/Vite shell and the first browser-facing CSV workflow.
+The web shell and health check are complete. F-005 adds the first browser-facing CSV workflow.

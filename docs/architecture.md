@@ -1,6 +1,6 @@
 # System architecture
 
-Status: the Python ML engine and initial FastAPI health endpoint are implemented. See [project status](project_status.md) for verification and [decisions](decisions.md) for the rationale.
+Status: the Python ML engine, FastAPI health endpoint and React/Vite shell are implemented. See [project status](project_status.md) for verification and [decisions](decisions.md) for the rationale.
 
 ## Logical architecture
 
@@ -39,14 +39,16 @@ Node.js is the frontend development/build runtime; npm manages frontend dependen
 | `common/logger.py` | Shared logging utilities | Existing |
 | `backend/app/main.py` | Create the FastAPI app and mount API routes | Existing |
 | `backend/app/api/health.py` | Health endpoint and response schema | Existing |
-| `frontend/` | React components, UI state and API client | Planned; Python placeholders to review |
+| `frontend/` | Node dependencies, Vite development server and frontend test/build configuration | Existing; Python placeholders retained for review |
 | `tests/backend/` | pytest coverage for the ML engine and HTTP health contract | Existing |
-| `frontend/src/` | React application and co-located or dedicated UI tests | Planned |
+| `frontend/src/` | React health status, central API client and co-located UI tests | Existing |
 | `docs/` | Requirements, decisions, status, roadmap and backlog | Documentation baseline |
 
-Do not delete the previous frontend placeholders until the owner has reviewed their contents and the new setup is working. Preserve existing engine APIs where practical. The proposed internal subdirectory names are guidelines, not existing paths.
+Do not delete the previous frontend placeholders until the owner has reviewed their contents. Preserve existing engine APIs where practical.
 
-## End-to-end data flow
+The frontend API client uses the relative `/api` prefix. In development, the browser sends requests to Vite, which forwards them to FastAPI on `127.0.0.1:8000`. A host serving the static build needs equivalent routing.
+
+## Planned end-to-end data flow
 
 1. The frontend uploads a CSV. The API validates it, constructs a dataset through the engine and returns a dataset identifier, columns and a bounded preview.
 2. The frontend submits target, task type, split settings, preprocessing configurations and model specifications. The API validates against a server-side catalog; a trusted factory constructs estimators.
@@ -67,7 +69,7 @@ The health endpoint is implemented. The remaining interfaces in the table are pr
 | Inspect | `GET /api/experiments/{experiment_id}` | Result metadata and status |
 | Download | `GET /api/experiments/{experiment_id}/results/{result_id}/download` | Serialized pipeline artifact |
 
-Use validated request schemas, JSON-safe numeric values, safe public errors and narrowly scoped CORS for local development. Store ownership/session scope with temporary IDs or explicitly restrict a local MVP to a single user. Define artifact lifetime and cleanup. Bound upload sizes, combinations, parameters and training resources before making a demo publicly accessible. Do not persist uploaded data by default or log its contents.
+Use validated request schemas, JSON-safe numeric values and safe public errors. Store ownership/session scope with temporary IDs or explicitly restrict a local MVP to a single user. Define artifact lifetime and cleanup. Bound upload sizes, combinations, parameters and training resources before making a demo publicly accessible. Do not persist uploaded data by default or log its contents.
 
 ## ML integrity and model export
 
@@ -77,4 +79,4 @@ A downloaded pipeline should contain the fitted preprocessing and estimator, wit
 
 ## Testing and delivery
 
-Use pytest for engine and API tests, Vitest for React behavior, and later Playwright for critical end-to-end flows. Keep unit tests fast and use small deterministic datasets. GitHub Actions should eventually run Python tests and frontend checks/build. Docker should package the verified application; MySQL is deferred. Do not claim CI, deployment or any route is implemented until verified.
+Use pytest for engine and API tests, Vitest for React behavior, and later Playwright for critical end-to-end flows. Keep unit tests fast and use small deterministic datasets. GitHub Actions defines separate jobs for the Python checks and the frontend tests and build. Docker should package the verified application in a later phase.

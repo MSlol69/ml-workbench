@@ -21,7 +21,7 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 | F-001 | Establish controlled AI-assisted workflow and environment | P0 | In progress | NFR-001, 003, 008; docs, dependency setup and verified test baseline |
 | F-002 | Stabilize existing ML engine | P0 | Planned | REQ-002–009; validate split, task type, dtype handling and no-op behavior; retain successes |
 | F-003 | FastAPI foundation and input validation | P0 | In progress | [Health endpoint slice](#f-003--fastapi-application-and-health-endpoint) complete; REQ-001–007 and REQ-013 remain for later API work |
-| F-004 | React/Vite application shell | P0 | Planned | REQ-012, NFR-002, 004; development/build setup and API connection |
+| F-004 | React/Vite application shell | P0 | Done | [Health status UI and frontend tooling](#f-004--reactvite-application-shell); REQ-012, NFR-002, NFR-003, NFR-004, NFR-007 |
 | F-005 | CSV upload and target selection | P0 | Planned | REQ-001–003; valid upload, preview, target and task selection, clear errors |
 | F-006 | Configure preprocessing and candidate models | P0 | Planned | REQ-004–006; selectable valid options and parameters |
 | F-007 | Train and compare models in the browser | P0 | Planned | REQ-007–010, 012–013; metrics, stable IDs, visible failures, table and chart |
@@ -45,6 +45,13 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 - **Documentation and reporting (NFR-008).** Update `docs/project_status.md` with the observed results and this backlog entry with its completion status and evidence. Update `docs/requirements.md` if the accepted behavior changes or needs clarification. Record the verified launch and smoke-test commands in the README. Deliver the mandatory change report from `AGENTS.md`, including per-file line counts, actual verification results, decisions, and remaining limitations.
 - **Later API work.** Dataset uploads, request validation, the model catalog, and React integration remain separate slices. The health endpoint does not require CORS configuration or a service layer.
 - **Completion evidence.** Both endpoint tests failed with `404` before the router was registered and passed afterward. A fresh Windows Python 3.12 installation passed `pip check` and all 121 tests, including the 119 existing tests. The Uvicorn smoke test returned HTTP `200` with the expected JSON body and confirmed the OpenAPI contract.
+
+### F-004 — React/Vite application shell
+
+- **Health status (REQ-012, NFR-002, NFR-004).** On page load, React calls `GET /api/health` through a central API client. The UI shows progress while waiting, confirms a successful `{"status":"ok"}` response, and shows an actionable error for a failed request or invalid response. Loading and result states are announced to assistive technology.
+- **Development and checks (NFR-003, NFR-007).** Document the local Node and Python setup. A clean frontend install uses the lockfile. Vitest covers the health states, the production build succeeds, and GitHub Actions runs both frontend checks. Verify the local Vite-to-FastAPI connection.
+- **Scope.** The health status is the only browser workflow in this slice. CSV upload and target selection are tracked in F-005.
+- **Verification.** All five Vitest cases failed against the title-only React shell and passed after the health integration. The locked install and production build succeeded. A local headless Chrome smoke test confirmed both the connected and error states with the Vite proxy. The frontend CI job is configured for pushes and pull requests. A hosted run remains to be verified.
 
 ### F-010 — Python CI on pushes and pull requests
 
@@ -71,6 +78,8 @@ The original GridSearch item is covered by F-013. The owner should review the mi
 - Acceptance criteria: Document functions and classes across the existing Python code with applicable docstring sections, and use comments for decisions that need explanation, including in the exploration notebook. Preserve executable behavior and verify the existing test suite.
 - Related requirement: NFR-008.
 - Verification: Compared Python and notebook syntax trees with docstrings omitted, ran the 119 collected pytest cases, and executed the notebook's code cells with a non-interactive plotting backend.
+- Frontend follow-up: Document the entry point, component lifecycle, API contract, styles, Vite configuration and tests in source comments. Use the [frontend reading guide](../frontend/README.md) for the npm JSON files. Preserve application behavior and verify the frontend tests and build.
+- Frontend verification: All five Vitest cases passed and the production build succeeded. The generated JavaScript and CSS assets matched their pre-change SHA-256 checksums.
 
 ### F-022 — Resolve existing static typing findings
 
