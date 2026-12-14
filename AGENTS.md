@@ -129,6 +129,17 @@ def nonempty_feature_batches(feature_batches: Iterable[DataFrame]) -> Iterator[D
             yield features
 ```
 
+## Frontend comments and documentation
+
+Document all new and modified hand-maintained frontend code in English as part of the change. Write for a reader who knows programming but is learning React, Vite and browser development. Explain each file's role when its purpose is unclear, and place comments near the decisions or behavior they explain. Update the comments when that behavior changes.
+
+- **React and JavaScript:** Use short JSDoc summaries for components and exported functions whose purpose or contract needs explanation. Document parameters, return values and failure behavior where useful. Explain state transitions, effects, cleanup, API requests and response handling where they occur.
+- **HTML, CSS and configuration:** Explain entry points, layout groups, accessibility choices and configuration such as proxy routing or the test environment. Group comments around related sections so a reader can follow the file in order.
+- **Tests:** Explain setup, controlled responses and timing when they help the reader understand the behavior under test. Let clear names and assertions describe routine steps.
+- **Files without comment syntax:** Explain hand-maintained JSON configuration in [the frontend reading guide](frontend/README.md). Document generated files such as the lockfile or build output there as needed.
+
+Prefer a brief explanation of purpose, intent or data flow over a comment that repeats the code.
+
 ## Mandatory change report
 
 After every file-changing task, including documentation-only tasks, report in German:
