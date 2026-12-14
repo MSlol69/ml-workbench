@@ -12,6 +12,6 @@
 
 [`package-lock.json`](package-lock.json) records the exact package versions npm resolved, including dependencies of dependencies. `npm ci` installs those versions. npm updates the lockfile when dependencies change.
 
-`dist/` contains the output of `npm run build`. The empty Python files in this directory are legacy placeholders. The React entry point is `index.html`.
+`dist/` contains the output of `npm run build`.
 
 See the [repository README](../README.MD#frontend) to start the app and run the checks.

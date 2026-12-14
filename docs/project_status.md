@@ -27,7 +27,7 @@ Documentation snapshot: 2026-12-14. The API and test results below are based on 
 
 ## Typing debt
 
-F-022 reduced the repository-wide strict mypy audit from 191 findings to five. The remaining findings are deferred optional-value contracts in `Dataset` (`y_label`), `ModelConfig` (`name`), and `Experiment` (the default dataset and optional configuration lists). The CI check applies strict mypy to 41 files. It still uses signatures from those three excluded modules to check their callers.
+F-022 reduced the repository-wide strict mypy audit from 191 findings to five. The remaining findings are deferred optional-value contracts in `Dataset` (`y_label`), `ModelConfig` (`name`), and `Experiment` (the default dataset and optional configuration lists). The CI check applies strict mypy to 38 files after removal of three empty frontend modules. It still uses signatures from those three excluded modules to check their callers.
 
 `pandas-stubs` and `scikit-learn-stubs` provide type information for the dependencies during mypy checks. Deliberate invalid calls in negative tests keep their runtime assertions and use line-specific mypy error codes where the static signature rejects the test input. The workflow continues to run the full pytest suite. To reproduce the audit without the CI exclusions, run `python -m mypy --config-file= --strict --explicit-package-bases --exclude-gitignore .` from the repository root.
 

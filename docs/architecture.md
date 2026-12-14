@@ -39,12 +39,12 @@ Node.js is the frontend development/build runtime; npm manages frontend dependen
 | `common/logger.py` | Shared logging utilities | Existing |
 | `backend/app/main.py` | Create the FastAPI app and mount API routes | Existing |
 | `backend/app/api/health.py` | Health endpoint and response schema | Existing |
-| `frontend/` | Node dependencies, Vite development server and frontend test/build configuration | Existing; Python placeholders retained for review |
+| `frontend/` | Node dependencies, Vite development server and frontend test/build configuration | Existing |
 | `tests/backend/` | pytest coverage for the ML engine and HTTP health contract | Existing |
 | `frontend/src/` | React health status, central API client and co-located UI tests | Existing |
 | `docs/` | Requirements, decisions, status, roadmap and backlog | Documentation baseline |
 
-Do not delete the previous frontend placeholders until the owner has reviewed their contents. Preserve existing engine APIs where practical.
+Preserve existing engine APIs where practical.
 
 The frontend API client uses the relative `/api` prefix. In development, the browser sends requests to Vite, which forwards them to FastAPI on `127.0.0.1:8000`. A host serving the static build needs equivalent routing.
 
