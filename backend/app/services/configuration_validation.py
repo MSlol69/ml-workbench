@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from backend.ml_engine.experiments.holdout import holdout_rows
 from backend.ml_engine.datasets.validation import (
     DatasetValidationError,
     get_feature_types,
@@ -12,6 +13,7 @@ from backend.ml_engine.datasets.validation import (
 )
 
 from ..core.dataset_store import StoredDataset
+from ..core.limits import MAX_COMBINATIONS
 from ..schemas.experiment_configuration import (
     Candidate,
     ConfigurationValidation,
@@ -38,6 +40,8 @@ class FeatureProfile:
     categorical: bool
     missing_numerical: bool
     missing_categorical: bool
+    train_rows: int | None
+    test_rows: int | None
 
 
 def _validate_data(
@@ -71,13 +75,16 @@ def _validate_data(
 
     # Pass a real label after the required-field check. A missing draft target
     # must never cause the engine's standalone dataset-default fallback.
-    features, target = entry.dataset.get_features_target(config.target)
     try:
+        features, target = entry.dataset.get_features_target(config.target, config.excluded_columns)
         validate_target(features, target, config.task)
         column_types = get_feature_types(features)
         require_observed_features(features)
     except DatasetValidationError as error:
-        field = "dataset_id" if error.code in {"no_features", "no_feature_values", "unsupported_features"} else "target"
+        if error.code in {"no_features", "target_excluded", "unknown_exclusion", "no_feature_values", "unsupported_features"}:
+            field = "dataset_id"
+        else:
+            field = "target"
         issues.append(ValidationIssue(section="data", code=error.code, message=str(error), field=field))
         return None
     if entry.row_count < 2:
@@ -87,9 +94,20 @@ def _validate_data(
         ))
         return None
 
+    train_rows = test_rows = None
+    # F-006 clients without split settings retain their configuration-only preflight.
+    if "split" in config.model_fields_set:
+        try:
+            train, test = holdout_rows(target, config.task, config.split.test_size, config.split.seed)
+            train_rows, test_rows = len(train), len(test)
+        except DatasetValidationError as error:
+            issues.append(ValidationIssue(section="training", code=error.code, message=str(error), field="test_size"))
+
     numerical = column_types["numerical"]
     categorical = column_types["categorical"]
     return FeatureProfile(
+        train_rows=train_rows,
+        test_rows=test_rows,
         numerical=bool(numerical),
         categorical=bool(categorical),
         missing_numerical=any(features[column].isna().any() for column in numerical),
@@ -118,6 +136,7 @@ def _validate_candidate_names(
 
 def _validate_models(
     config: ExperimentConfiguration, entry: StoredDataset | None, issues: list[ValidationIssue],
+    profile: FeatureProfile | None,
 ) -> None:
     """Check candidate tasks and allowlisted parameters without constructing models."""
     if not config.models:
@@ -150,11 +169,13 @@ def _validate_models(
             (candidate.parameters.get(parameter.id, parameter.default)
              for parameter in definition.option.parameters if parameter.id == "n_neighbors"), None,
         )
-        if entry is not None and isinstance(neighbors, int) and neighbors >= entry.row_count:
+        if entry is not None and isinstance(neighbors, int) and (
+            neighbors > profile.train_rows if profile is not None and profile.train_rows is not None else neighbors >= entry.row_count
+        ):
             issues.append(ValidationIssue(
                 section="models", code="neighbors_exceed_training_rows", candidate_id=candidate.id,
                 field="n_neighbors",
-                message="Choose fewer neighbors than the dataset has rows to leave room for the test split.",
+                message="Choose at most as many neighbors as there are training observations.",
             ))
 
 
@@ -227,5 +248,15 @@ def validate_configuration(
     issues: list[ValidationIssue] = []
     profile = _validate_data(config, entry, issues)
     _validate_preprocessing(config, profile, issues)
-    _validate_models(config, entry, issues)
-    return ConfigurationValidation(ready=all(issue.severity != "error" for issue in issues), issues=issues)
+    _validate_models(config, entry, issues, profile)
+    combinations = len(config.models) * max(1, len(config.preprocessing))
+    if combinations > MAX_COMBINATIONS:
+        issues.append(ValidationIssue(
+            section="training", code="combination_limit",
+            message=f"Reduce the number of candidate combinations to {MAX_COMBINATIONS} or fewer.",
+        ))
+    return ConfigurationValidation(
+        ready=all(issue.severity != "error" for issue in issues), issues=issues,
+        train_rows=profile.train_rows if profile else None, test_rows=profile.test_rows if profile else None,
+        combinations=combinations,
+    )

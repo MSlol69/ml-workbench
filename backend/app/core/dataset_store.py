@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from backend.ml_engine.datasets.dataset import Dataset
+from .limits import MAX_DATASET_BYTES, MAX_DATASETS
 
 
 class DatasetStorageLimit(ValueError):
@@ -74,7 +75,7 @@ class DatasetStore:
         _entries: Datasets in insertion order, indexed by UUID.
     """
 
-    def __init__(self, max_bytes: int = 64 * 1024 * 1024, max_datasets: int = 4) -> None:
+    def __init__(self, max_bytes: int = MAX_DATASET_BYTES, max_datasets: int = MAX_DATASETS) -> None:
         """Create an empty store.
 
         Args:

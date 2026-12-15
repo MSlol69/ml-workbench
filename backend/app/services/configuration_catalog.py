@@ -14,6 +14,7 @@ from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 from backend.ml_engine.datasets.validation import Task
 from backend.ml_engine.preprocessing import options as engine_options
 
+from ..core.limits import MAX_LOGISTIC_ITERATIONS
 from ..schemas.experiment_configuration import (
     ConfigurationCatalog,
     ModelOption,
@@ -94,7 +95,7 @@ MODELS = {
                "Linear classifier for discrete labels. Scaling can help its optimizer.",
                REGULARIZATION, ParameterOption(
                    id="max_iter", name="Maximum iterations", type="integer",
-                   default=500, minimum=1, maximum=2000,
+                   default=500, minimum=1, maximum=MAX_LOGISTIC_ITERATIONS,
                    description="Upper limit on optimizer iterations.",
                ), MODEL_SEED),
         _model(KNeighborsClassifier, "K-nearest neighbors classifier", "classification",

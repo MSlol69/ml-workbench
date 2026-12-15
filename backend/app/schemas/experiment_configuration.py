@@ -9,8 +9,7 @@ from backend.ml_engine.datasets.validation import Task
 
 from ..services.dataset_upload import MAX_HEADER_CHARS
 
-MAX_MODELS = 8
-MAX_PREPROCESSING = 8
+from ..core.limits import MAX_COLUMNS, MAX_MODELS, MAX_PREPROCESSING
 MAX_PARAMETERS = 16
 ParameterType = Literal["integer", "number", "boolean", "enum"]
 ParameterValue = int | float | bool | Annotated[str, Field(max_length=64)] | None
@@ -171,6 +170,14 @@ class PreprocessingCandidate(Candidate):
         }
 
 
+class SplitSettings(BaseModel):
+    """Use one explicit holdout contract for validation, EDA and execution."""
+
+    model_config = ConfigDict(extra="forbid")
+    test_size: float = Field(default=0.2, strict=True, gt=0, lt=1)
+    seed: int = Field(default=42, strict=True, ge=0, le=2**32 - 1)
+
+
 class ExperimentConfiguration(BaseModel):
     """Accept an editable snapshot whose incomplete selections can be validated.
 
@@ -186,6 +193,10 @@ class ExperimentConfiguration(BaseModel):
     dataset_id: UUID | None = None
     target: Annotated[str, Field(strict=True, max_length=MAX_HEADER_CHARS)] | None = None
     task: Task | None = None
+    excluded_columns: list[Annotated[str, Field(strict=True, max_length=MAX_HEADER_CHARS)]] = Field(
+        default_factory=list, max_length=MAX_COLUMNS,
+    )
+    split: SplitSettings = Field(default_factory=SplitSettings)
     preprocessing: list[PreprocessingCandidate] = Field(default_factory=list, max_length=MAX_PREPROCESSING)
     models: list[ModelCandidate] = Field(default_factory=list, max_length=MAX_MODELS)
 
@@ -203,7 +214,7 @@ class ValidationIssue(BaseModel):
     """
 
     severity: Literal["error", "warning"] = "error"
-    section: Literal["data", "preprocessing", "models"]
+    section: Literal["data", "preprocessing", "models", "training"]
     code: str
     message: str
     candidate_id: str | None = None
@@ -220,3 +231,6 @@ class ConfigurationValidation(BaseModel):
 
     ready: bool
     issues: list[ValidationIssue]
+    train_rows: int | None = None
+    test_rows: int | None = None
+    combinations: int = 0

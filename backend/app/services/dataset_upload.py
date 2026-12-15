@@ -7,10 +7,7 @@ from typing import BinaryIO
 
 from backend.ml_engine.datasets.dataset import Dataset
 
-MAX_FILE_BYTES = 10 * 1024 * 1024
-MAX_ROWS = 100_000
-MAX_COLUMNS = 100
-MAX_CELLS = 1_000_000
+from ..core.limits import MAX_CELLS, MAX_COLUMNS, MAX_ROWS
 MAX_HEADER_CHARS = 128
 MAX_PREVIEW_ROWS = 10
 MAX_PREVIEW_CHARS = 256
@@ -61,7 +58,7 @@ def parse_csv(file: BinaryIO, filename: str) -> ParsedUpload:
         if not columns:
             raise InvalidCSV("The CSV must contain a header and at least one data row.")
         if len(columns) > MAX_COLUMNS:
-            raise UploadLimit("The CSV may contain at most 100 columns.")
+            raise UploadLimit(f"The CSV may contain at most {MAX_COLUMNS:,} columns.")
         if any(
             not column.strip() or not column.isprintable() or len(column) > MAX_HEADER_CHARS
             for column in columns
@@ -74,9 +71,9 @@ def parse_csv(file: BinaryIO, filename: str) -> ParsedUpload:
         row_count = 0
         for row_count, row in enumerate(records, start=1):
             if row_count > MAX_ROWS:
-                raise UploadLimit("The CSV may contain at most 100,000 rows.")
+                raise UploadLimit(f"The CSV may contain at most {MAX_ROWS:,} rows.")
             if row_count * len(columns) > MAX_CELLS:
-                raise UploadLimit("The CSV may contain at most 1,000,000 data cells.")
+                raise UploadLimit(f"The CSV may contain at most {MAX_CELLS:,} data cells.")
             if len(row) != len(columns):
                 raise InvalidCSV(f"Data row {row_count} must have as many fields as the header.")
             if any("\x00" in cell for cell in row):

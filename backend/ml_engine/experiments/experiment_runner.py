@@ -1,9 +1,12 @@
+from collections.abc import Callable, Iterator
+from time import perf_counter
 from sklearn.pipeline import Pipeline
 from sklearn.base import clone
 from .experiment import Experiment
 from backend.ml_engine.datasets.validation import get_feature_types, require_observed_features
 from backend.ml_engine.preprocessing.pipeline_builder import build_pipeline
-from .experiment_result import ExperimentResult
+from .experiment_result import CandidateAttempt, CandidateFailure, ExperimentResult
+from backend.ml_engine.evaluation.visualization import evaluation_plot
 from backend.ml_engine.models.model_config import ModelConfig
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 import pandas as pd
@@ -30,6 +33,7 @@ class ExperimentRunner:
         if not isinstance(experiment, Experiment):
             raise TypeError(f"Experiment object expected. Got: {type(experiment)}")
         self.experiment = experiment
+        self.plot_limits: tuple[int, int] | None = None
 
     def check_model_type(self) -> str:
         """Determine the task shared by all candidate estimators.
@@ -83,24 +87,27 @@ class ExperimentRunner:
         Returns:
             The fitted candidate pipeline and its evaluation metrics.
         """
-        transformer = (
-            "passthrough"
-            if preprocessing_config.is_noop
-            else build_pipeline(preprocessing_config, columns)
-        )
-        pipeline = Pipeline([
-            ("preprocessing", transformer),
-            ("model", clone(model_config.model))
-        ])
-        # Fit transformers with the estimator so holdout rows cannot affect learned statistics.
-        pipeline.fit(X_train, y_train)
-        y_pred = pipeline.predict(X_test)
-        eval_results = evaluate_models(y_true, y_pred, model_type=model_type)
+        try:
+            transformer = "passthrough" if preprocessing_config.is_noop else build_pipeline(preprocessing_config, columns)
+            pipeline = Pipeline([("preprocessing", transformer), ("model", clone(model_config.model))])
+            # Fit transformers with the estimator so holdout rows cannot affect learned statistics.
+            pipeline.fit(X_train, y_train)
+        except (ValueError, TypeError, ArithmeticError):
+            raise CandidateFailure("training") from None
+        try:
+            y_pred = pipeline.predict(X_test)
+        except (ValueError, TypeError, ArithmeticError):
+            raise CandidateFailure("prediction") from None
+        try:
+            eval_results = evaluate_models(y_true, y_pred, model_type=model_type)
+            plot = evaluation_plot(y_true, y_pred, model_type, *self.plot_limits) if self.plot_limits else None
+        except (ValueError, TypeError, ArithmeticError):
+            raise CandidateFailure("evaluation") from None
 
         return ExperimentResult(preprocessing_name=preprocessing_config.name,
                                 model_name=model_config.name,
                                 pipeline=pipeline,
-                                metrics=eval_results)
+                                metrics=eval_results, plot=plot)
 
 
     def run_experiment(self) -> list[ExperimentResult]:
@@ -114,6 +121,17 @@ class ExperimentRunner:
             TypeError: The candidate models mix classification and regression.
             RuntimeError: All attempted combinations failed.
         """
+        results = [attempt.result for attempt in self.iter_attempts(legacy_logging=True) if attempt.result is not None]
+        if not results:
+            raise RuntimeError(
+                "No successful combinations found. Check model and preprocessing compatibility with the data."
+            )
+        return results
+
+    def iter_attempts(
+        self, on_start: Callable[[int], None] | None = None, *, legacy_logging: bool = False,
+    ) -> Iterator[CandidateAttempt]:
+        """Yield every timed attempt, sharing one split and continuing after candidate failure."""
         models = self.experiment.models
         if not models:
             raise ValueError("No models found")
@@ -131,35 +149,29 @@ class ExperimentRunner:
         if not preprocessing_configs:
             preprocessing_configs = [PreprocessingConfig(name="empty_config")]
 
-        results = []
         columns = self._get_column_types(X_train)
         require_observed_features(X_train, X_test)
-        for model in models:
-            for preprocessing_config in preprocessing_configs:
+        for model_index, model in enumerate(models):
+            for preprocessing_index, preprocessing_config in enumerate(preprocessing_configs):
+                index = model_index * len(preprocessing_configs) + preprocessing_index
+                if on_start is not None:
+                    on_start(index)
+                started = perf_counter()
                 try:
-                    results.append(
-                        self._run_combination(
-                            model,
-                            preprocessing_config,
-                            X_train,
-                            y_train,
-                            X_test,
-                            y_test,
-                            columns,
-                            model_type
-                        )
+                    result = self._run_combination(
+                        model, preprocessing_config, X_train, y_train, X_test, y_test, columns, model_type,
                     )
                 except Exception as error:
-                    # Keep the failing stack and error type without logging messages containing row values.
-                    safe_error = RuntimeError(type(error).__name__)
-                    logger.error(
-                        "Model combination failed: model=%s, preprocessing=%s",
-                        model.name,
-                        preprocessing_config.name,
-                        exc_info=(RuntimeError, safe_error, error.__traceback__),
-                    )
-        if not results:
-            raise RuntimeError(
-                "No successful combinations found. Check model and preprocessing compatibility with the data."
-            )
-        return results
+                    if legacy_logging:
+                        safe_error = RuntimeError(type(error).__name__)
+                        logger.error(
+                            "Model combination failed: model=%s, preprocessing=%s",
+                            model.name, preprocessing_config.name,
+                            exc_info=(RuntimeError, safe_error, error.__traceback__),
+                        )
+                    failure = error.stage if isinstance(error, CandidateFailure) else "internal"
+                    if isinstance(error, MemoryError):
+                        failure = "resource"
+                    yield CandidateAttempt(index, perf_counter() - started, None, failure)
+                else:
+                    yield CandidateAttempt(index, perf_counter() - started, result)

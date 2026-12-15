@@ -3,6 +3,9 @@
 from asyncio import Lock
 from ntpath import basename
 from uuid import UUID
+from typing import Annotated
+
+from fastapi import Query
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from starlette.concurrency import run_in_threadpool
@@ -10,6 +13,8 @@ from starlette.datastructures import UploadFile
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Message
 
+from ..core.execution_store import ExecutionRejection, execution_store
+from ..core.limits import MAX_CELLS, MAX_COLUMNS, MAX_EXECUTIONS, MAX_FILE_BYTES, MAX_ROWS
 from ..core.dataset_store import DatasetStorageFull, DatasetStorageLimit, DatasetStore
 from ..schemas.dataset import (
     DatasetInventory,
@@ -20,10 +25,6 @@ from ..schemas.dataset import (
     DatasetUploadLimits,
 )
 from ..services.dataset_upload import (
-    MAX_CELLS,
-    MAX_COLUMNS,
-    MAX_FILE_BYTES,
-    MAX_ROWS,
     InvalidCSV,
     UploadLimit,
     parse_csv,
@@ -34,7 +35,7 @@ store = DatasetStore()
 upload_lock = Lock()
 
 MAX_REQUEST_BYTES = MAX_FILE_BYTES + 64 * 1024
-FILE_LIMIT_DETAIL = "The CSV file may be at most 10 MiB."
+FILE_LIMIT_DETAIL = f"The CSV file may be at most {MAX_FILE_BYTES / 1024**2:g} MiB."
 FORM_DETAIL = "Send exactly one CSV file in the 'file' field."
 MISSING_DATASET_DETAIL = "This dataset is no longer available. Upload the CSV again or select another dataset."
 
@@ -121,7 +122,9 @@ async def update_dataset_target(
     status_code=204,
     responses={404: {"description": "Dataset unavailable"}},
 )
-async def delete_dataset(dataset_id: UUID) -> None:
+async def delete_dataset(
+    dataset_id: UUID, confirm_execution: Annotated[list[UUID] | None, Query(max_length=MAX_EXECUTIONS)] = None,
+) -> None:
     """Remove a resident dataset and release its estimated storage allocation.
 
     Args:
@@ -130,8 +133,10 @@ async def delete_dataset(dataset_id: UUID) -> None:
     Raises:
         HTTPException: The dataset has expired or does not exist.
     """
-    if not store.delete(dataset_id):
-        raise HTTPException(404, MISSING_DATASET_DETAIL)
+    try:
+        execution_store.delete_dataset(dataset_id, set(confirm_execution or ()), store.delete)
+    except ExecutionRejection as error:
+        raise HTTPException(error.status, str(error)) from None
 
 
 @router.post(
