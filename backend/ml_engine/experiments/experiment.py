@@ -1,12 +1,11 @@
-from numbers import Integral, Real
 from typing import Literal
 
 import pandas as pd
 from sklearn.base import is_classifier, is_regressor
-from sklearn.model_selection import train_test_split
 
 from backend.ml_engine.datasets.dataset import Dataset
 from backend.ml_engine.datasets.validation import validate_target
+from .holdout import holdout_rows
 from backend.ml_engine.models.model_config import ModelConfig
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 
@@ -32,6 +31,7 @@ class Experiment:
         preprocessing_configs: list[PreprocessingConfig] | None = None,
         *,
         target: str | None = None,
+        excluded_columns: tuple[str, ...] = (),
     ) -> None:
         """Store the dataset, split settings, and optional candidate lists.
 
@@ -43,12 +43,14 @@ class Experiment:
             models: Optional list of model configurations.
             preprocessing_configs: Optional list of preprocessing configurations.
             target: Run-specific target column, or None to use the dataset selection.
+            excluded_columns: Feature names omitted from the run.
 
         Raises:
             ValueError: A candidate collection or one of its entries is invalid.
         """
         self.dataset = dataset
         self.target = target
+        self.excluded_columns = excluded_columns
         self.test_size = test_size
         self.random_state = random_state
         self.name = name
@@ -91,43 +93,11 @@ class Experiment:
         """
         if self.dataset is None:
             raise ValueError("No dataset provided")
-        if (
-            isinstance(self.test_size, bool)
-            or not isinstance(self.test_size, Real)
-            or not 0 < self.test_size < 1
-        ):
-            raise ValueError("test_size must be a fraction strictly between 0 and 1.")
-        if (
-            isinstance(self.random_state, bool)
-            or not isinstance(self.random_state, Integral)
-            or not 0 <= self.random_state <= 2**32 - 1
-        ):
-            raise ValueError("random_state must be an integer between 0 and 4294967295.")
-
-        X, y = self.dataset.get_features_target(self.target)
-        class_count = validate_target(X, y, self.model_task())
-
-        try:
-            train_rows, test_rows = train_test_split(
-                range(len(y)),
-                test_size=float(self.test_size),
-                random_state=int(self.random_state),
-                stratify=y if class_count else None,
-            )
-        except ValueError:
-            if class_count:
-                raise ValueError(
-                    "Stratified train/test split is infeasible. Adjust test_size or add more rows per class."
-                ) from None
-            raise ValueError("Cannot create a train/test split. Adjust test_size or add more rows.") from None
-
+        X, y = self.dataset.get_features_target(self.target, self.excluded_columns)
+        if X.shape[1] == 0:
+            validate_target(X, y, "")
+        train_rows, test_rows = holdout_rows(y, self.model_task(), self.test_size, self.random_state)
         y_train, y_test = y.iloc[train_rows], y.iloc[test_rows]
-        # Proportional rounding can omit a rare class even if both partitions are large enough.
-        if class_count and (y_train.nunique() != class_count or y_test.nunique() != class_count):
-            raise ValueError(
-                "Stratified train/test split leaves a class out of a partition. "
-                "Adjust test_size or add more rows for rare classes."
-            )
         return [X.iloc[train_rows], X.iloc[test_rows], y_train, y_test]
 
     @property

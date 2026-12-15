@@ -1,7 +1,9 @@
+from collections.abc import Sequence
 from os import PathLike
 from typing import IO
 
 import pandas as pd
+from .validation import DatasetValidationError
 from common.logger import get_logger
 
 logger = get_logger(__name__)
@@ -41,11 +43,14 @@ class Dataset:
             raise ValueError(f"Column '{y_label}' does not exist")
         self.y_label = y_label
 
-    def get_features_target(self, target: str | None = None) -> tuple[pd.DataFrame, pd.Series]:
+    def get_features_target(
+        self, target: str | None = None, excluded_columns: Sequence[str] = (),
+    ) -> tuple[pd.DataFrame, pd.Series]:
         """Separate a target from the features without changing the dataset selection.
 
         Args:
             target: Per-run target, or None to use the dataset's selected target.
+            excluded_columns: Exact column names to omit from the feature matrix.
 
         Returns:
             A pair containing the feature data frame and target series.
@@ -58,7 +63,14 @@ class Dataset:
             raise ValueError("No y_label selected. Select a target column before training.")
         if selected_target not in self.data.columns:
             raise ValueError(f"Column {selected_target!r} does not exist")
+        excluded = set(excluded_columns)
+        if selected_target in excluded:
+            raise DatasetValidationError("target_excluded", "The target cannot also be excluded.")
+        if excluded.difference(self.columns):
+            raise DatasetValidationError("unknown_exclusion", "Select exclusions from the current dataset.")
         y = self.data[selected_target]
-        X = self.data.drop(columns=[selected_target])
+        X = self.data.drop(columns=[selected_target, *excluded])
+        if excluded and X.shape[1] == 0:
+            raise DatasetValidationError("no_features", "Keep at least one feature besides the target.")
         return X, y
 

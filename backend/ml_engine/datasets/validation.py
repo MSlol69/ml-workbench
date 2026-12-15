@@ -41,6 +41,11 @@ def validate_target(features: pd.DataFrame, target: pd.Series, task: Task | Lite
         raise DatasetValidationError(
             "no_features", "Select a dataset with at least one feature column besides the target."
         )
+    return validate_labels(target, task)
+
+
+def validate_labels(target: pd.Series, task: Task | Literal[""]) -> int:
+    """Validate labels independently of feature choices and return the class count."""
     if target.isna().any():
         raise DatasetValidationError(
             "target_missing_values", "The target contains missing values. Provide a label for every row."
