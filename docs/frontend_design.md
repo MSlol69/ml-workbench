@@ -1,6 +1,6 @@
 # Frontend workspace design
 
-F-025 establishes the workspace before F-006. The interface supports multiple local drafts using shared CSV uploads. The workbench is a temporary single-user application. Drafts live in the current page's React state and disappear on reload or tab close. Dataset IDs remain usable while the server process retains their uploads.
+F-025 establishes the workspace before F-006. The interface supports multiple local drafts using shared CSV uploads. The workbench is a temporary single-user application. Unsubmitted drafts live in the current page's React state. F-007 recovers accepted executions and their submitted configurations from the local API after a reload.
 
 ## Layout and navigation
 
@@ -39,8 +39,8 @@ Menu opens a modal navigation drawer.
 | `/experiments/:id/data` | Choose an upload, target and task, and inspect its X/y preview |
 | `/experiments/:id/preprocessing` | Named preprocessing configurations generated from the catalog |
 | `/experiments/:id/models` | Named candidates and parameter inputs generated from the catalog |
-| `/experiments/:id/training` | Planned split settings, candidate count and execution |
-| `/experiments/:id/results` | Planned execution history, comparisons, candidate inspection and artifact downloads |
+| `/experiments/:id/training` | Split settings, candidate count, execution and live progress |
+| `/experiments/:id/results` | Comparison and inspection for the latest execution |
 | `/settings` | Backend connection, resource limits and lifetime. Preferences can be added here when they have an effect. |
 | `/help` | Current workflow, CSV and task help, links to API and project documentation |
 | `/about` | Verified objective, stack, package version, repository and current scope |
@@ -85,9 +85,9 @@ Dataset (shared UUID) ← Experiment draft (editable UUID)
                                          └─ Optional fitted artifact
 ```
 
-Keep the target in experiment configuration. Preflight reads that explicit target without calling the dataset default setter. The future training service passes it to `Experiment(target=...)`. Each execution captures dataset and feature schema, target, task, model and preprocessing settings and split settings. Candidate results and artifacts belong to that execution, so edits or duplicates of the draft cannot change which configuration produced earlier results.
+Keep the target in experiment configuration. Preflight reads that explicit target without calling the dataset default setter. The training service passes it to `Experiment(target=...)`. Each execution captures dataset and feature schema, target, task, model and preprocessing settings and split settings. Candidate results and artifacts belong to that execution, so edits or duplicates of the draft cannot change which configuration produced earlier results.
 
-F-007 will add the combination summary, split settings, execution and results. Running and completed experiments will lock training settings. Duplicate & Edit will copy configuration into a draft without results. Explicit dataset deletion will warn about affected drafts and completed experiments and their artifacts. See [F-007 lifecycle criteria](requirements.md#f-007-execution-and-lifecycle-acceptance-criteria).
+Running and completed experiments lock training settings. Duplicate & Edit copies the configuration into a fresh draft. Explicit dataset deletion warns about affected drafts, completed experiments and fitted artifacts. See [F-007 lifecycle criteria](requirements.md#f-007-execution-and-lifecycle-acceptance-criteria).
 
 ## Decisions and alternatives
 
@@ -96,3 +96,11 @@ F-007 will add the combination summary, split settings, execution and results. R
 - Shared inventory comes from FastAPI. Explicit deletion replaces FIFO eviction because eviction could silently invalidate several drafts.
 - A shared combobox integrates search and selection for dataset defaults and experiment targets. Search text stays temporary until selection, and the preview labels target and features without relying on color.
 - Supporting pages expose actual capabilities and planned responsibilities. Future controls belong on their respective pages once backed by implemented behavior.
+
+
+## Experiment execution and charts (F-007)
+
+- The Data tab shows role text in the source preview and collects feature controls alongside column statistics. The target takes precedence, a previous target becomes a feature, and selecting a different dataset clears exclusions. EDA controls remain available during training and after completion.
+- Analysis scope prefers the training partition when target, task and split are set. If that partition cannot be constructed, choose Full dataset or adjust the split. Full scope includes an explicit leakage notice. Chart requests start on demand and obsolete responses are ignored.
+- Training uses a small holdout form followed by counts, preflight messages and authoritative progress. Results combine a comparison table, selectable metric charts and individually identified candidate details. Completed and running configurations use read-only controls. Duplicate & Edit gives them a separate browser draft.
+- Shared chart components use native SVG, semantic HTML lists and tables. They provide visible values, labeled axes, correlation pair counts and sample disclosure. Wide tables have independent keyboard-focusable scrolling. Panel grids, controls and metric cards use the workspace spacing scale.

@@ -25,6 +25,8 @@ Deliver a browser-based workbench for supervised classification and regression e
 | REQ-013 | Experiment isolation | Results and downloaded artifacts are associated with their originating experiment/session; stale or mismatched identifiers are rejected. Do not expose one user's data to another. The initial storage model may be temporary and single-user if documented and deployment is restricted accordingly. |
 | REQ-017 | Manage shared datasets | The API lists available datasets, returns metadata, preview and storage usage, and lets the user delete datasets. Uploads exceeding capacity preserve existing datasets. |
 | REQ-018 | Manage independent experiment drafts | Create, rename, duplicate and delete drafts with stable identities. Each draft preserves its own dataset, target and task while navigating the workspace. |
+| REQ-019 | Select training features | Every column is Feature, Target or Excluded. Exclusions belong to the draft, reset on dataset replacement and copy independently. Promoting an excluded column to target clears its exclusion. The prior target becomes a feature. Unknown or conflicting exclusions and an empty usable feature matrix block execution. |
+| REQ-020 | Inspect data and relationships | Show per-column statistics, Pearson and Spearman correlation, target relationships, histogram, box plot, scatter and category/class frequencies for the full dataset or the exact training rows. Use pairwise finite values, sample standard deviation and explicit nulls. Correlate numeric targets and binary labels with explicit coding. Label chart sampling and warn about full-data inspection before feature selection. |
 
 ### F-002 engine acceptance criteria
 
@@ -58,6 +60,10 @@ These describe the first upload slice. F-025 supersedes its single-dataset brows
 
 ### F-007 execution and lifecycle acceptance criteria
 
+- **REQ-006–010, REQ-012–013.** Show actual rounded split counts and authoritative progress. Use idempotent submission, stable result and candidate identities, per-candidate timing, safe stage-specific failures and bounded evaluation visualizations. Show default metric sort direction and unavailable values last.
+- **REQ-018, NFR-004.** Reject duplicate names case-insensitively and generate unique copy names. Reveal blocking issues after relevant edits or entering Training. Untouched drafts receive neutral guidance while all blocking rules remain enforced.
+
+
 - **REQ-006–010, REQ-012–013.** Validate again on submission. Expose candidate combination counts, split fraction, seed, execution status, results and safe structured failures. A run with any successful candidate is completed. A run where all candidates fail returns to an editable, retryable state.
 - **REQ-013.** Store an immutable execution snapshot with dataset identity and metadata, feature schema, explicit target and task, preprocessing, actual estimator parameters, holdout settings, timestamp and relevant runtime versions. Bind results and artifacts to their execution. Lock training-relevant settings during running and after completion. Allow renaming and a Duplicate & Edit action that creates a draft without results or artifacts.
 - **REQ-013, REQ-017–018.** Confirm explicit dataset deletion with the names of affected completed experiments and the loss of their results and artifacts. The backend owns the cascade. Protect in-flight runs from concurrent deletion, preserve records after failed or cancelled deletion, and handle unexpected dataset disappearance explicitly. Keep affected drafts editable and identifiable.
@@ -75,13 +81,19 @@ These describe the first upload slice. F-025 supersedes its single-dataset brows
 | NFR-007 | Portfolio readiness | README includes truthful status, architecture, reproducible setup, screenshots/demo data and a tested walkthrough when available. CI checks the applicable suites. |
 | NFR-008 | Maintainability and transparency | Follow AGENTS.md: capture ideas, use stable IDs, keep docs current, report measured per-file changes, tests and limitations, and preserve human control of Git and major decisions. |
 
-## Deferred scope (approved direction, not MVP acceptance gates)
+## Post-MVP scope
 
 | ID | Requirement | Preliminary acceptance direction |
 | --- | --- | --- |
 | REQ-014 | Cross-validation | Reproducible folds, preprocessing fitted inside each fold, reported mean and variability, task-appropriate splitting. A final holdout is reserved for unbiased evaluation when tuning. |
 | REQ-015 | Hyperparameter search | Support validated parameter grids and scoring using GridSearchCV; tune on training folds only, keep final evaluation separate, enforce search limits, and retain best fitted pipeline and parameters. |
 | REQ-016 | Experiment history | Persist experiment settings/results with appropriate ownership, retention and deletion; retrieve them without rerunning training. MySQL is the planned candidate, not an MVP dependency. |
+
+### Proposed CV and final test presentation
+
+- **REQ-014–015 (F-012/F-013).** Use training-fold scores to choose parameters and evaluate the selected, refitted pipeline on the untouched test partition. Identify CV metrics and final holdout metrics as **Cross Validation Results** and **Test Results** in the browser.
+- **F-026.** Include the same final Test Results in the exported experiment report as on the website. Label any included CV context separately.
+- **Open layout decision.** Consider showing interim CV results in Training while execution is in progress, and showing completed test evaluation in Results.
 
 ## Validation and change process
 

@@ -6,10 +6,10 @@ Documentation snapshot: 2026-12-15. Current verification uses the local Windows 
 
 | Component | Verified behavior | Follow-up |
 | --- | --- | --- |
-| Dataset and experiment | The API separates dataset defaults from explicit draft targets and checks full parsed data with the engine's target and feature rules | F-007 revalidates the submitted snapshot and split before training |
-| Models and preprocessing | Backend-owned catalog, typed parameter checks, nullable categorical inputs, training-only imputation and scaling, unseen-category handling, raw pass-through | F-007 uses the trusted factory and applies training resource safeguards |
-| Runner | Independent pipelines on shared partitions, successful candidates retained, explicit all-failure error and sanitized failure logs | F-007/F-019 report structured failures and F-020 tracks application logging |
-| Evaluation and comparison | Independently verified macro and regression metrics, finite-only scores, unavailable R² preserved as `None` and sorted last | F-007 owns result identity and JSON serialization, F-008 owns export |
+| Dataset and experiment | The API separates dataset defaults from explicit draft targets, validates feature subsets and shares holdout logic with training-scope EDA | F-008 can use the ordered recorded feature schema |
+| Models and preprocessing | Backend-owned catalog, typed parameter checks, nullable categorical inputs, training-only imputation and scaling, unseen-category handling, raw pass-through | F-018 can broaden model-specific compatibility hints |
+| Runner | Independent pipelines on a shared partition, structured candidate stages, live progress and safe logging | F-020 can expand observability beyond execution |
+| Evaluation and comparison | Independently verified macro and regression metrics, finite-only scores, unavailable R² preserved as `None` and sorted last | Stable execution/result IDs associate metrics with fitted pipelines for F-008 |
 
 ## Tests and infrastructure
 
@@ -25,6 +25,12 @@ Documentation snapshot: 2026-12-15. Current verification uses the local Windows 
 - **F-006 browser verification.** Headless Chrome 158 used real Vite and FastAPI with a synthetic 100-column CSV. Verified upload, default target update and restoration, exact column names, keyboard and touch selection, X/y highlighting and model/preprocessing validation. Checked the Data layout at 1440, 768, 390 and 320 CSS pixels and at emulated 2× visual zoom. The preview scroll stayed local, and Models and Preprocessing also fit at 320 CSS pixels.
 - **Continuous integration.** `.github/workflows/ci.yml` runs dependency checks, pytest and mypy with Python 3.12, plus a separate Node.js 24 job for a locked install, Vitest and the production build. The Python and frontend checks passed locally. A hosted run remains to be verified.
 
+## F-007 local verification
+
+- **Execution and data analysis.** Completed F-007, F-019, F-028, F-029, F-034, F-035 and F-038. Advanced F-003, F-018, F-020 and the affected F-036 layouts. F-024's remaining per-dataset selection behavior and F-033's optional cap evaluation are recorded in the backlog.
+- **Automated checks.** All 258 pytest and 41 Vitest cases passed. Configured strict mypy and the independent audit found no issues across 70 files. The Vite production build, Python/npm dependency checks and isolated locked npm install passed. CI already discovers the suites, and a hosted run remains unverified.
+- **Browser checks.** Chrome 158 used the Vite proxy and a real FastAPI process with synthetic CSV data. Checked training-scope statistics, Pearson heatmap, binary target correlation, class distribution, box plot, exclusions, split edits, candidate execution with mixed success, regression scatter, independent duplication, reload recovery and the dataset deletion warning. Visually inspected responsive panels at 1440, 768, 390 and 320 CSS pixels and checked 2× visual zoom plus the corresponding narrower reflow viewport. Tabular overflow stayed within its scroll regions.
+
 ## Typing debt
 
 F-022 reduced the repository-wide strict audit from 191 findings to five. F-002 closed the last five findings and restored full checking across 49 files. After F-006 both checks cover all 55 Python files, with no findings, file exclusions or silent import overrides in the project configuration.
@@ -33,16 +39,16 @@ F-022 reduced the repository-wide strict audit from 191 findings to five. F-002 
 
 ## Planned work
 
-Browser execution and comparison, result and artifact ownership, model export, Docker packaging, the experiment report proposal, cross-validation, GridSearchCV and MySQL persistence.
+F-008 pipeline export, Docker packaging, the experiment report proposal, cross-validation, GridSearchCV and persistence.
 
 ## Current risks / open checks
 
 - **Resolved in F-002.** Full-run tests verify dtype handling, nullable booleans, entirely missing feature columns alongside usable columns, actionable datetime/timedelta rejection, both no-op paths, target validation, seeded stratification and held-out evaluation. Failure-isolation tests include exceptions whose original message contains a private cell value.
 - **Resolved in F-006.** The server owns the supported model and preprocessing catalogs and validates explicit snapshots. The browser keeps drafts, copies defaults and marks unavailable dataset references. Runtime compatibility remains uncertain for some valid preflight configurations. Constant categorical imputation uses `Missing`; combined with encoding it can use textual representations of boolean and numerical categories. Configurable fill remains F-016.
-- **F-007 and later.** Validate again during execution including selected split feasibility and any execution resource limits. F-007/F-019 cover structured candidate failures, run status, locking, immutable snapshots, stable result IDs and completed-experiment deletion. F-008 owns secure export, F-020 tracks application logging and F-026 proposes report export.
-- **Accepted MVP limitations.** Classification can reject small or heavily imbalanced data when the proportional holdout leaves out a class. A single holdout is sensitive to its allocation. Randomized estimators need their own fixed seed for repeatability. Raw data may be incompatible with an estimator. Dataset IDs expire on deletion or process restart, full storage rejects new uploads, browser drafts disappear on reload or close, and preview values reflect CSV text before pandas parsing.
+- **Local execution.** Submitted runs are recoverable while the same process lives. Stored artifact size is an estimate, and the worker cannot guarantee hard cancellation. See [architecture](architecture.md#execution-and-analysis-data-flow) for ownership and resource limits.
+- **Accepted MVP limitations.** Classification can reject small or heavily imbalanced data when the proportional holdout leaves out a class. A single holdout is sensitive to its allocation. Randomized estimators need their own fixed seed for repeatability. Raw data may be incompatible with an estimator. Dataset IDs expire on deletion or process restart, full storage rejects new uploads, unsubmitted edits disappear on reload or close, and preview values reflect CSV text before pandas parsing.
 - **Public deployment blockers.** Ownership, training resource bounds, artifact cleanup, upload privacy and hosting require decisions before public access. Artifact handling must reject untrusted serialized inputs.
 
 ## Immediate next action
 
-Start F-007 with server-side submission validation and an immutable execution snapshot. Use the existing candidate catalog and readiness contract.
+Implement F-008 on the scoped result-to-pipeline association. Verify that a downloaded pipeline predicts from the recorded raw feature schema in a compatible trusted environment.

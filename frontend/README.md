@@ -9,6 +9,13 @@
 7. [`src/api/client.js`](src/api/client.js) checks health. [`src/api/datasets.js`](src/api/datasets.js) validates dataset responses. [`src/api/configuration.js`](src/api/configuration.js) reads options and submits validation. Vite forwards the relative `/api` path to FastAPI.
 8. [Workspace tests](src/Workspace.test.jsx) and [configuration tests](src/ExperimentConfiguration.test.jsx) exercise defaults, navigation, independent drafts and stale responses using controlled HTTP responses. The [layout tests](src/layout/AppLayout.test.jsx) cover shell navigation and accessibility.
 
+## Read the execution workflow
+
+- [DataAnalysis](src/features/experiments/DataAnalysis.jsx) requests descriptive statistics and a selected visualization. Request identity and abort signals keep superseded responses from changing the current display.
+- [Training](src/features/experiments/Training.jsx) renders preflight and progress. The [execution monitor](src/state/executionMonitor.js) stays mounted outside the route and reuses the same submission ID after a lost response.
+- [Results](src/features/experiments/Results.jsx) selects candidates by stable result ID and reads the actual settings from the snapshot. [Plots](src/features/charts/Plots.jsx) renders backend aggregates and bounded data in responsive SVG and HTML.
+- [Experiment API](src/api/experiments.js) contains the execution, lifecycle and analysis requests. [Experiment styles](src/styles/experiments.css) applies the shared theme tokens to panels, charts and locally scrolling tables.
+
 ## npm files
 
 [`package.json`](package.json) defines the frontend version, Node.js range, npm scripts and dependencies. React and React DOM render the application. React Router supplies URL matching, links and browser history. Build and test tooling lives under `devDependencies`.

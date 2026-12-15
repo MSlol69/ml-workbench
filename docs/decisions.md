@@ -69,3 +69,12 @@ The backend owns the dataset default target. A draft copies the current default 
 ## ADR-015 — Immutable execution lifecycle (Accepted for F-007)
 
 The backend captures an immutable execution snapshot and locks training settings while running and after any successful candidate. Keep partial failures visible. Failed runs with no successes can be edited and retried. Duplicate & Edit starts a new draft with no results. Explicit dataset deletion confirms affected completed experiments and deletes them and associated results and artifacts through backend lifecycle handling. Preserve drafts, protect running executions, and handle failed deletion and unexpected disappearance explicitly.
+
+
+## ADR-016 — Local execution and analysis (F-007)
+
+- Status: Accepted for F-007.
+- Use one shared positional holdout function for validation, training and training-scope EDA. Run candidate pipelines on a bounded local executor. Hold immutable submission snapshots and fitted artifacts by execution/result ID in memory.
+- Keep browser drafts editable in the workspace. Make accepted runs discoverable from the process-local backend after reload and protect dependents from deletion while a run is active. Reject over-capacity submissions without eviction. A server restart clears execution records.
+- Compute metrics and statistics in Python. Use responsive native browser graphics for the supported plots without adding a chart dependency. Bound response detail independently of the observations used for metrics.
+- Keep F-008, F-012–014 and F-026 as follow-ups. No database or distributed runtime is needed for this slice.

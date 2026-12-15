@@ -12,7 +12,7 @@ This is the single intake point for new ideas. Record every meaningful proposal 
 - `Deferred`: accepted direction, deliberately postponed.
 - `Rejected`: considered and declined; retain rationale.
 
-Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2 = later improvement; TBD = not prioritized. Status below is conservative: existing code may partially satisfy a planned item, but tests and complete acceptance criteria have not been verified in this documentation pass.
+P0 marks the highest priority, and the roadmap identifies which items gate the functional MVP. P1 marks important work after the core flow. P2 marks later improvements, while TBD indicates an undecided priority. Status below is conservative: existing code may partially satisfy a planned item, but tests and complete acceptance criteria have not been verified in this documentation pass.
 
 ## Initial backlog
 
@@ -20,17 +20,17 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 | --- | --- | --- | --- | --- |
 | F-001 | Establish controlled AI-assisted workflow and environment | P0 | In progress | NFR-001, 003, 008; docs, dependency setup and verified test baseline |
 | F-002 | Stabilize existing ML engine | P0 | Done | [Engine acceptance criteria](requirements.md#f-002-engine-acceptance-criteria), REQ-002–004 and REQ-006–010 engine scope; catalog and execution API follow in F-006/F-007 |
-| F-003 | FastAPI foundation and input validation | P0 | In progress | [Health endpoint slice](#f-003--fastapi-application-and-health-endpoint) complete; REQ-001–007 and REQ-013 remain for later API work |
+| F-003 | FastAPI foundation and input validation | P0 | In progress | [Health endpoint slice](#f-003--fastapi-application-and-health-endpoint) complete; Dataset upload, analysis, preflight and local execution routes verified. F-008 adds artifact download and F-011 covers deployment. |
 | F-004 | React/Vite application shell | P0 | Done | [Health status UI and frontend tooling](#f-004--reactvite-application-shell); REQ-012, NFR-002, NFR-003, NFR-004, NFR-007 |
 | F-005 | CSV upload and target selection | P0 | Done | [F-005 acceptance criteria](requirements.md#f-005-acceptance-criteria), REQ-001–003 |
 | F-006 | Configure and validate experiment drafts | P0 | Done | [F-006 acceptance criteria](requirements.md#f-006-configuration-acceptance-criteria), including F-023 and F-027 |
-| F-007 | Train and compare models in the browser | P0 | Planned | [F-007 lifecycle criteria](requirements.md#f-007-execution-and-lifecycle-acceptance-criteria), REQ-006–010, 012–013 |
+| F-007 | Train and compare models in the browser | P0 | Done | [F-007 lifecycle criteria](requirements.md#f-007-execution-and-lifecycle-acceptance-criteria), REQ-006–010, 012–013 |
 | F-008 | Download any trained pipeline | P0 | Planned | REQ-011, 013; selected pipeline round-trip prediction and safe artifact handling |
 | F-009 | Portfolio polish and demonstration | P0 | Planned | NFR-004, 007; UI polish, README, demo dataset, screenshots, verified walkthrough |
 | F-010 | Continuous integration and packaging | P0 | In progress | NFR-003, NFR-007, NFR-008; GitHub Actions for test and type checks, reproducible Docker packaging later |
 | F-011 | Public demo deployment | P1 | Planned | NFR-005, 007; only after safe resource limits, isolation and hosting review |
-| F-012 | Cross-validation | P1 | Deferred | REQ-014; fold-safe preprocessing, reproducible mean/variance |
-| F-013 | Grid search / hyperparameter optimization | P1 | Deferred | REQ-015; training-only tuning, separate holdout, bounded search |
+| F-012 | Cross-validation | P0 | Proposed | REQ-014; fold-safe preprocessing, separate CV and test results, proposed phase 6.1 |
+| F-013 | Grid search / hyperparameter optimization | P0 | Proposed | REQ-015; depends on F-012, automates manual parameter comparison within compute limits |
 | F-014 | Experiment history and persistence | P2 | Deferred | REQ-016; ownership, retrieval, deletion, retention |
 | F-015 | Advanced ML visualizations, e.g. SHAP | TBD | Proposed | Example idea from planning, not approved for implementation; assess value, model compatibility and compute cost first |
 
@@ -73,15 +73,26 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 - **Acceptance criteria.** The version-controlled workflow checks dependencies, runs the full pytest suite, and applies strict mypy checks using the repository configuration. Test or type errors fail the workflow. The README lists the matching local commands.
 - **Verification.** The workflow is defined and its checks pass locally on Windows with Python 3.12. Hosted verification and Docker packaging remain open.
 
+### F-012 — Cross-validation
+
+- Rationale: Estimate candidate performance across several training folds before choosing a configuration. The final test partition stays untouched during selection.
+- Proposed acceptance criteria (REQ-014): Use reproducible task-appropriate folds, fit preprocessing within each fold and report the mean and spread of scores. Present **Cross Validation Results** and **Test Results** as separate views, with the latter based on the refitted selected pipeline and the untouched test partition.
+- Open design: Show interim CV scores in Training while the run is active. Show final Test Results on the website after evaluation, with the Results tab as the default proposal. Confirm exact tab placement during design.
+
+### F-013 — Grid search / hyperparameter optimization
+
+- Rationale: Creating and comparing parameter variants manually amounts to a manual grid search and is inefficient.
+- Proposed acceptance criteria (REQ-015): Run a bounded GridSearchCV over validated parameter grids and score choices on F-012's training folds. Report the selected parameters and selection metric, refit on the full training partition and evaluate on the untouched test partition. Keep CV scores and test metrics visibly separate. Pass the execution's test results to F-026 for reporting.
+
 ## Migrated items from the previous README
 
 | ID | Original issue | Status / next action |
 | --- | --- | --- |
 | F-016 | Configurable fill value for constant categorical imputation | Proposed; verify current options and user need; link to REQ-004 if accepted |
 | F-017 | Automatic column type detection | Done under F-002 (REQ-004); full-run tests verify supported dtypes, nullable booleans, missing features and explicit datetime/timedelta rejection |
-| F-018 | Detect model compatibility with preprocessed data | Proposed; target/task validation and candidate failure isolation are verified. Evaluate configuration hints alongside the F-006 catalog |
-| F-019 | Avoid aborting experiment on one failed combination | In progress; engine continuation and all-failure handling verified. Structured user-visible failures remain in F-007 (REQ-007) |
-| F-020 | Use logger | In progress; sanitized runner failure logging verified. Application-level initialization and safe request reporting remain open (NFR-006) |
+| F-018 | Detect model compatibility with preprocessed data | In progress; validate compatibility against selected features and actual training size. Preserve advisory handling for estimator-specific fit behavior (REQ-004–007) |
+| F-019 | Avoid aborting experiment on one failed combination | Done under F-007; per-candidate stages, safe details and durations are visible. Partial and all-failure runs are covered (REQ-007) |
+| F-020 | Use logger | In progress; application logging initializes at API startup. Execution acceptance, rejections, candidate transitions, timing and cleanup use stable IDs (NFR-006) |
 
 The original GridSearch item is covered by F-013.
 
@@ -114,12 +125,12 @@ The original GridSearch item is covered by F-013.
 
 ### F-024 — Switch between uploaded CSV datasets
 
-- Status: Proposed
+- Status: Proposed (switching and missing-reference behavior are covered by F-025 and F-006)
 - Priority: TBD
 - Rationale: The browser displays a single active upload. Users should be able to revisit another uploaded file without uploading it again while it is still available.
 - Proposed acceptance criteria: Show a compact list of uploaded datasets and let users switch the active preview. Distinguish uploads with identical filenames and keep target/task selections associated with their dataset IDs. Explain when a dataset has expired and offer re-upload.
 - Open decision: Evaluate how the UI discovers available datasets and recognizes eviction or a server restart. Reuse the bounded temporary store where practical.
-- F-025 covers navigation among resident uploads through server-backed inventory and experiment-specific selections. Explicit deletion replaces eviction.
+- F-025 covers navigation among resident uploads through server-backed inventory and experiment-specific selections. Explicit deletion replaces eviction. The experiment Data tab switches resident previews by dataset ID and identifies missing references. F-027 stores defaults per dataset. Switching datasets in the same experiment resets its target to the new dataset's default and keeps its task. Remembering a separate target/task pair for every dataset selected in a single draft remains proposed. See `Workspace.test.jsx` and the F-025 browser evidence in project status.
 
 ### F-025 — Frontend workspace architecture and navigation
 
@@ -134,8 +145,8 @@ The original GridSearch item is covered by F-013.
 - Status: Proposed
 - Priority: P1, after the functional MVP
 - Rationale: Share a readable, reproducible account of an experiment.
-- Proposed acceptance criteria: Export the immutable execution snapshot with name, timestamp, dataset metadata and feature schema, target, task, preprocessing and model settings, split and seed, results and comparison, safe candidate failures, relevant visualizations, and runtime and library versions. Exclude raw dataset contents by default.
-- Dependencies and open decisions: F-007 execution snapshots and results. Choose a format later from options such as PDF, HTML and structured JSON.
+- Proposed acceptance criteria: Export the immutable execution snapshot with name, timestamp, dataset metadata and feature schema, target, task, preprocessing and model settings, split and seed, final Test Results, test metric comparisons, safe candidate failures, relevant visualizations, and runtime and library versions. Exclude raw dataset contents by default.
+- Dependencies and open decisions: F-007 execution snapshots and results, with F-012/F-013 defining the separate final test stage. Export the same Test Results the website shows. If CV context is included, label it separately from the reported test metrics. Choose a format later from options such as PDF, HTML and structured JSON.
 
 ### F-027 — Dataset default target
 
@@ -148,17 +159,17 @@ The original GridSearch item is covered by F-013.
 
 ### F-028 — Keep experiment names distinct
 
-- Status: Proposed
+- Status: Done under F-007
 - Priority: TBD
 - Rationale: Renaming can give drafts the same visible name. Duplicating Experiment 1 twice also produces two copies with the same name, making them hard to distinguish.
-- Proposed acceptance criteria: Reject conflicting rename attempts with an inline explanation and preserve the original name. Generate an available name automatically for every duplicate, including repeated copies and names at the length limit. Decide whether case variants count as a conflict. Related to REQ-018 and F-007 Duplicate & Edit.
+- Acceptance criteria: Reject conflicting rename attempts with an inline explanation and preserve the original name. Generate an available name automatically for every duplicate, including repeated copies and names at the length limit. Treat case variants as a conflict. Related to REQ-018 and F-007 Duplicate & Edit.
 
 ### F-029 — Show configuration errors after a relevant selection
 
-- Status: Proposed
+- Status: Done under F-007
 - Priority: TBD
 - Rationale: Untouched drafts can present missing-selection errors on load. This makes a normal starting state feel like a failure.
-- Proposed acceptance criteria: Start with neutral guidance. Reveal selection-related validation errors after the relevant user selection or edit, and associate them with the affected controls. Define how clearing a selection and opening an existing draft affect message visibility. Keep an incomplete draft ineligible for execution. Related to REQ-007 and NFR-004.
+- Acceptance criteria: Start with neutral guidance. Reveal selection-related validation errors after the relevant user selection or edit, and associate them with the affected controls. Define how clearing a selection and opening an existing draft affect message visibility. Keep an incomplete draft ineligible for execution. Related to REQ-007 and NFR-004.
 
 ### F-030 — Center the default target edit action
 
@@ -186,25 +197,25 @@ The original GridSearch item is covered by F-013.
 - Status: Proposed
 - Priority: TBD
 - Rationale: The LogisticRegression catalog caps `max_iter` at 2,000. Some runs may need more iterations to converge.
-- Proposed acceptance criteria: Assess representative convergence and runtime, agree a higher finite cap if justified, and keep the catalog, backend validation and UI consistent. Document the runtime trade-off and test the accepted limit and rejection above it. Related to REQ-005 and F-007 execution limits.
+- Proposed acceptance criteria: Assess representative convergence and runtime, agree a higher finite cap if justified, and keep the catalog, backend validation and UI consistent. Document the runtime trade-off and test the accepted limit and rejection above it. Related to REQ-005 and F-007 execution limits. F-007 keeps 2,000 as the default cap and exposes `MLWB_MAX_LOGISTIC_ITERATIONS`. A higher default still needs a representative convergence and runtime comparison.
 
 ### F-034 — Exclude feature columns from training
 
-- Status: Proposed
+- Status: Done under F-007
 - Priority: TBD
 - Rationale: The engine currently removes the selected target from X. Other columns, including identifiers, can enter the feature matrix under the current selection rules.
-- Proposed acceptance criteria: Let users explicitly exclude columns in the Data tab and distinguish them from X and y. Store exclusions per experiment, copy them when duplicating, and define what happens on dataset replacement. Validate the remaining feature set, keep excluded columns out of preprocessing and training, and record the actual selection in the F-007 execution snapshot. Related to REQ-002 and REQ-006.
+- Acceptance criteria: Let users explicitly exclude columns in the Data tab and distinguish them from X and y. Store exclusions per experiment, copy them when duplicating, and define what happens on dataset replacement. Validate the remaining feature set, keep excluded columns out of preprocessing and training, and record the actual selection in the F-007 execution snapshot. Related to REQ-002, REQ-006 and REQ-019.
 
 ### F-035 — Show descriptive column statistics in the Data tab
 
-- Status: Proposed
+- Status: Done under F-007
 - Priority: TBD
 - Rationale: Users need column-level information to understand features and choose preprocessing.
-- Proposed acceptance criteria: Show a column summary on `/experiments/:id/data`, including mean and standard deviation for numerical columns. Define handling of missing values and the sample or population convention, and label whether a summary uses the full dataset. Keep descriptive summaries separate from fitted preprocessing statistics. Related to NFR-004.
+- Acceptance criteria: Show role, dtype, counts, missingness and applicable distribution statistics in Data. Numerical summaries omit infinite values and use sample standard deviation. Label the full or training scope and keep descriptive summaries independent of fitted preprocessing. Related to REQ-020 and NFR-004.
 
 ### F-036 — Refine workspace visual hierarchy and spacing
 
-- Status: Proposed
+- Status: In progress (affected Data, Training and Results layouts verified in F-007)
 - Priority: TBD
 - Rationale: The workspace feels visually unfinished. Inconsistent spacing and low prominence of important elements make core actions harder to find.
 - Proposed acceptance criteria: Review the main workflows, then apply consistent spacing and a clear hierarchy for primary actions, selections, validation and status. Verify the revised layouts on narrow and wide screens with keyboard focus and zoom. Related to F-009 and NFR-004.
@@ -215,6 +226,79 @@ The original GridSearch item is covered by F-013.
 - Priority: TBD
 - Rationale: The desktop collapse chevron resembles a browser back arrow.
 - Proposed acceptance criteria: Use an icon or visible label that communicates sidebar expand and collapse in both states. Keep an accessible name, expanded state and keyboard operation. Related to F-025 and NFR-004.
+
+### F-038 — Exploratory Data Analysis
+
+- Status: Done under F-007
+- Priority: P0 within F-007
+- Rationale: Inspect dataset properties and relationships before choosing features or preprocessing.
+- Acceptance criteria: REQ-020. Support descriptive statistics, correlation, distributions and pairwise plots with finite JSON, clear sample counts, bounded charts and a shared training-partition scope.
+
+## Follow-up from the execution and EDA review
+
+### F-039 — Make model candidates identifiable and insert new candidates first
+
+- Status: Proposed
+- Priority: P1
+- Rationale: Duplicate model names make candidate rows difficult to tell apart. A new candidate at the end of a long list gives weak feedback after adding it.
+- Proposed acceptance criteria (REQ-005, REQ-010, NFR-004): Require case-insensitively unique candidate display names within each experiment. Generate available default names for repeated instances of the same estimator and explain rename conflicts inline. Insert newly added candidates at the top. Keep results and artifacts associated by ID and distinguish any duplicate names in existing snapshots without rewriting those snapshots.
+
+### F-040 — Make the EDA numeric column picker readable and selectable in bulk
+
+- Status: Proposed
+- Priority: P1
+- Rationale: Numeric column checkboxes become hard to scan when a dataset has many features.
+- Proposed acceptance criteria (REQ-020, NFR-004): Keep exact names readable in a structured, keyboard-accessible picker with search and a selection count. Add Select all and Clear selection where multiple columns are allowed. Select all includes all eligible columns when the current analysis budget permits it. Explain the limit when it does not and let the user choose a valid subset.
+
+### F-041 — Keep the analysis position and restore the last result per analysis
+
+- Status: Proposed
+- Priority: P1
+- Rationale: Switching away from a rendered plot changes page height and can move the viewport away from the controls. Returning to a method requires rerunning its analysis.
+- Proposed acceptance criteria (REQ-020, NFR-004): Keep the analysis controls at a stable viewport position when switching methods after a plot has rendered. When returning to a method, restore its most recent successful result and the settings that produced it for the same dataset and scope. Treat different training targets, tasks or split settings as different training partitions. Keep the result storage design open to retaining multiple runs per method later. Retention across browser or API restarts remains an open decision.
+
+### F-042 — Use Samples consistently for row counts
+
+- Status: Proposed
+- Priority: P2
+- Rationale: Observations and Samples currently describe the same rows in several parts of the workbench.
+- Proposed acceptance criteria (REQ-006, REQ-020, NFR-004): Use Samples on user-facing labels wherever each observation means one dataset row. Where a plot counts a subset, retain qualifiers such as valid pairs, training samples or test samples so the denominator stays clear.
+
+### F-043 — Run bounded default EDA and offer Automated Analysis
+
+- Status: Proposed
+- Priority: P2
+- Rationale: A default result gives users a starting point, while automatic execution on large inputs can waste time.
+- Proposed acceptance criteria (REQ-020, NFR-004, NFR-005): Run the default analysis automatically when the current dataset and selection fit a documented, bounded workload. Provide an explicit **Automated Analysis** button for a user-triggered run. For larger inputs, explain why automatic execution was skipped. Reuse backend work limits and show progress or an actionable limit message. Decide the default analyses, thresholds and sampling policy during design.
+
+### F-044 — Visualize model fit in Results
+
+- Status: Proposed
+- Priority: P2
+- Rationale: A chart of fitted behavior can complement metrics and actual-versus-predicted plots.
+- Proposed acceptance criteria (REQ-008–010, NFR-004): Evaluate a task-appropriate fitted curve for a scalar predictor, such as a logistic probability curve alongside labeled samples. Study how to show fit for multiple features, with options such as a labeled one-feature slice holding the others at stated reference values. Clearly label axes, the partition shown and any assumptions. Keep the visualization read-only with respect to the fitted pipeline.
+- Open decision: Which estimators and feature counts to support initially, and which multifeature view is interpretable enough to expose. Related to F-015.
+
+### F-045 — Sort the candidate comparison from column headers
+
+- Status: Proposed
+- Priority: P1
+- Rationale: Users expect to sort directly from the comparison table.
+- Proposed acceptance criteria (REQ-010, NFR-004): Make headers clickable and keyboard-operable. Sort Model and Preprocessing alphabetically, and metrics and duration numerically. Indicate the active direction and reverse it on repeated activation. Keep unavailable metrics last and preserve the selected result and pipeline association.
+
+### F-046 — Make the column statistics table readable and customizable
+
+- Status: Proposed
+- Priority: P1
+- Rationale: Column names and included features are hard to scan, and the feature control appears before the statistics needed to decide.
+- Proposed acceptance criteria (REQ-019–020, NFR-004): Give source column names clear visual prominence and make feature inclusion easy to scan. Move Role to the last column. Remove the repeated Feature label and show inclusion through its control, with explicit Target and Excluded states. Split Distribution into individually labeled statistic columns. When the missing count is zero, show the count alone. Let users choose the visible columns. Samples, Unique, Non-finite and Type start hidden and can be added back.
+
+### F-047 — Duplicate a model candidate
+
+- Status: Proposed
+- Priority: P2
+- Rationale: Copying a model configuration makes small manual variations quick to set up.
+- Proposed acceptance criteria (REQ-005, NFR-004): Offer **Copy model** on editable candidates. Copy the estimator and current parameter values into an independently editable candidate with a fresh ID and available display name. Insert it at the top and apply the existing candidate limit. Follow F-039's naming rules.
 
 ## New entry template
 

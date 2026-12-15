@@ -56,17 +56,17 @@ Preserve existing engine APIs where practical.
 
 The frontend API client uses the relative `/api` prefix. In development, the browser sends requests to Vite, which forwards them to FastAPI on `127.0.0.1:8000`. Static hosting needs an HTML fallback for routed pages and an equivalent API proxy.
 
-## Planned end-to-end data flow
+## Execution and analysis data flow
 
-1. The frontend uploads and manages CSVs. The API validates uploads, owns their inventory and serves bounded previews. Each browser draft references a shared dataset UUID and owns its target and task.
-2. A future execution request submits a validated snapshot of dataset, target, task, split settings, preprocessing configurations and model specifications. The API validates options against a server-side catalog and a trusted factory constructs estimators. The service passes the selected column to `Experiment(target=...)` so that runs read the shared dataset without writing its target selection or copying the entire table for each draft.
-3. The engine validates the target and creates a shared split, then fits an independent preprocessing/estimator pipeline for each combination on training data. All-disabled preprocessing passes the feature frame to the estimator. Evaluation uses held-out data. The runner retains successful results and logs failed candidates with sanitized exception information.
-4. The API returns JSON-safe result metadata, metrics and failure information. The UI displays sortable tables and charts. Fitted Python objects remain server-side.
-5. On explicit user selection, the server resolves the experiment and result identifiers, serializes the fitted pipeline and returns an artifact download with appropriate metadata and warnings. Sorting does not affect the result identity.
+1. FastAPI parses the CSV into a shared read-only dataset. A browser draft stores an explicit target, task, exclusions, split settings and candidate inputs. Setting the dataset default does not change submitted targets.
+2. The API checks the trusted catalog, feature schema and split feasibility. At submission it checks the configuration again, reserves capacity, saves a serialized snapshot and dispatches a worker. The snapshot contains ordered features and dtypes, candidate IDs, estimator defaults and overrides, dataset metadata and runtime versions.
+3. `backend/ml_engine/experiments/holdout.py` generates positional row indices. Validation, training and training-scope EDA use the same function. The feature subset has no effect on row assignment. Every combination fits a new pipeline on training rows and scores the same held-out rows. The runner yields a typed attempt for each completed combination.
+4. `backend/app/core/execution_store.py` owns the lifecycle, snapshots and fitted artifacts. A result ID maps to an execution ID and stable model/preprocessing candidate IDs. The browser polls authoritative progress outside the route tree and uses these IDs for sorting and inspection. The engine is usable by Python callers without the HTTP application.
+5. The EDA engine lives in `backend/ml_engine/datasets`. Dataset analysis services resolve scope and request budgets before passing the selected frame to the engine. Evaluation derives visual summaries from the complete holdout, keeping bounded scatter samples and confusion counts rather than raw prediction vectors.
 
 ## API boundaries
 
-Health and dataset management are implemented. F-006 adds catalog, default-target management and preflight validation. Execution, inspection and download are later interfaces.
+FastAPI serves the local workspace at the following routes. F-008 will add an artifact download using the existing execution and result identifiers.
 
 | Operation | Interface | Response |
 | --- | --- | --- |
@@ -75,20 +75,24 @@ Health and dataset management are implemented. F-006 adds catalog, default-targe
 | Inventory | `GET /api/datasets` | HTTP `200` with `datasets`, `storage` and `limits` |
 | Preview | `GET /api/datasets/{dataset_id}` | HTTP `200` with metadata, columns and preview. HTTP `404` if unavailable. |
 | Set or clear dataset default | `PATCH /api/datasets/{dataset_id}/target` | HTTP `200` with updated metadata for `{"target":"column"}` or `{"target":null}`. HTTP `404` if unavailable and `422` for invalid input. |
-| Delete dataset | `DELETE /api/datasets/{dataset_id}` | HTTP `204` on deletion. HTTP `404` if unavailable. |
+| Delete dataset | `DELETE /api/datasets/{dataset_id}` | Repeat `confirm_execution` for each displayed completed execution. HTTP `204` removes the dataset and confirmed dependents. HTTP `409` protects active work or stale confirmation. |
 | Catalog | `GET /api/options` | Supported models, parameters, preprocessing |
 | Validate draft | `POST /api/experiments/validate` | HTTP `200` with `ready` and structured `issues`. HTTP `422` for malformed or over-limit requests. |
-| Train | `POST /api/experiments` | Experiment ID, results and failed combinations |
-| Inspect | `GET /api/experiments/{experiment_id}` | Result metadata and status |
-| Download | `GET /api/experiments/{experiment_id}/results/{result_id}/download` | Serialized pipeline artifact |
+| Column statistics | `POST /api/datasets/{dataset_id}/statistics` | `scope`, optional explicit `target`, `task` and `split`. Returns ordered summaries using the requested scope. |
+| Explore | `POST /api/datasets/{dataset_id}/analysis` | Adds allowlisted `method`, `columns` and optional `coefficient`. Returns pair counts, aggregates or bounded points. |
+| Train | `POST /api/experiments/{experiment_id}/executions` | `execution_id`, current `name` and `configuration`. HTTP `202` returns the accepted record. Exact retries return the same record. |
+| Recover | `GET /api/executions` | Latest execution summary per experiment in the API process. |
+| Inspect | `GET /api/executions/{execution_id}` | Progress, immutable snapshot and available results. HTTP `404` means the execution is unavailable. |
+| Rename | `PATCH /api/experiments/{experiment_id}/name` | HTTP `204` updates the display name for the experiment. |
+| Delete experiment | `DELETE /api/experiments/{experiment_id}` | HTTP `204` releases all runs and pipeline references. HTTP `409` protects active work. |
 
 Use validated request schemas, JSON-safe numeric values and safe public errors. Store ownership/session scope with temporary IDs or explicitly restrict a local MVP to a single user. Define artifact lifetime and cleanup. Bound upload sizes, combinations, parameters and training resources before making a demo publicly accessible. Do not persist uploaded data by default or log its contents.
 
 FastAPI validates drafts against the full resident data and trusted catalog without fitting estimators or saving drafts. Dataset management alone may update the shared default target. Validation and execution receive the explicit draft target, including an explicit missing selection during preflight.
 
-The preflight body contains `dataset_id`, `target`, `task`, `preprocessing` and `models`. Draft data selections may be null. Each candidate has an independent `id` and `name`. Models add `model_id` and `parameters`, while preprocessing candidates supply the four step values. Each issue identifies its `severity`, `section`, `code` and `message`, plus `candidate_id` and `field` when applicable. Warnings are advisory. Readiness covers known preflight errors and leaves fit-time compatibility and selected split feasibility for execution.
+The preflight body contains `dataset_id`, `target`, `task`, `excluded_columns`, `split` (`test_size` and `seed`), `preprocessing` and `models`. Draft data selections may be null. Each candidate has an independent `id` and `name`. Models add `model_id` and `parameters`, while preprocessing candidates supply the four step values. Each issue identifies its `severity`, `section`, `code` and `message`, plus `candidate_id` and `field` when applicable. Warnings are advisory. The workspace supplies explicit split settings to receive rounded partition sizes and blocking feasibility checks. F-006 clients omitting the split receive configuration-only preflight. Execution always validates the effective split, including defaults.
 
-The catalog allows up to eight model candidates and eight explicit preprocessing configurations per draft, limiting a future run to 64 combinations before additional execution safeguards. It describes the five classifiers and five regressors below. Values outside the listed inclusive ranges are rejected.
+The catalog allows up to eight model candidates and eight explicit preprocessing configurations per draft, giving 64 default combinations. Local limits below can be adjusted. It describes the five classifiers and five regressors below. Values outside the listed inclusive ranges are rejected.
 
 | Models | Editable parameters |
 | --- | --- |
@@ -99,9 +103,11 @@ The catalog allows up to eight model candidates and eight explicit preprocessing
 | RandomForestClassifier, RandomForestRegressor | `n_estimators` 1–200 (100), `max_depth`, `random_state` |
 | SVC, SVR | `C` 0.0001–1,000 (1), `kernel` linear, poly, rbf or sigmoid (rbf), `gamma` scale or auto (scale) |
 
-`max_depth` accepts integers 1–64 (default 20) or explicit null to use the estimator's remaining stopping criteria. `random_state` accepts integers 0–4,294,967,295 (default 42) or null to leave estimator randomness unseeded. It is independent of the future split seed. The ranges constrain local experimentation. They do not replace execution-time limits.
+`max_depth` accepts integers 1–64 (default 20) or explicit null to use the estimator's remaining stopping criteria. `random_state` accepts integers 0–4,294,967,295 (default 42) or null to leave estimator randomness unseeded. It is independent of the split seed. The ranges constrain local experimentation. They do not replace execution-time limits.
 
-F-007 will own the immutable snapshot, run states, server-side locks and authoritative completed-experiment cascade on explicit dataset deletion. See [F-007 lifecycle criteria](requirements.md#f-007-execution-and-lifecycle-acceptance-criteria).
+With any successful candidate, the execution is completed and its settings are locked. An all-failure execution stays visible with safe candidate details and the draft can be edited and retried. Completed runs can be renamed, duplicated or deleted. Failed retries receive a new execution ID. Earlier attempts remain attached to the experiment until deletion. Reload recovers accepted executions and their submitted configurations, including the latest failed run. Unsubmitted edits live in browser memory. Restarting FastAPI clears all process-local records. Retention uses explicit deletion and bounded capacity without eviction.
+
+Dataset deletion and execution registration share a lock. A completed dependent is removed only after the backend validates the set of confirmed execution IDs and the dataset is successfully removed. Draft references remain identifiable. An artifact estimate counts serialized bytes from trusted server-built pipelines without retaining the serialization. It approximates storage size and does not measure live RAM, model fitting peak allocations or native library threads. Training uses a local thread executor without hard cancellation or a termination timeout.
 
 The upload route accepts a single CSV part. It counts incoming body bytes before parsing the form. Starlette owns the temporary file and closes it when form processing ends. The CSV service checks structural limits, captures up to ten rows as source text and constructs a `Dataset` through the engine in a worker thread. The response schema documents ordered preview rows with JSON null for empty fields. The upload returns a JSON `detail` string for expected errors, with `400` for invalid multipart input, `413` for exceeded limits, `415` for unsupported formats, `422` for invalid CSV contents or filenames, and `429` for concurrent uploads.
 
@@ -111,9 +117,34 @@ Metadata reports `original_size_bytes`, `estimated_memory_bytes`, UTC `uploaded_
 
 The classification holdout is stratified and requires every class in train and test. Regression uses an unstratified, shuffled holdout. With a fixed split seed, row selection repeats for the same data and task. Estimator reproducibility still depends on estimator settings. For later CV/search, fit the complete pipeline inside each fold, tune using training folds, and evaluate on an untouched test set.
 
-Serialize metric dictionaries from `ExperimentResult` in the future API to preserve `None` as JSON null for unavailable R². Pandas comparison tables can represent that absence internally as NaN. The engine sorts unavailable scores last and retains positional result IDs through sorting. F-007 owns stable execution-scoped IDs and structured candidate failures.
+Metrics preserve undefined R² as JSON null, and unavailable scores sort last. Classification confusion matrices include all test rows and can group rare labels for display. Regression plots sample deterministically when needed, after metrics are computed on all predictions. F-008 can resolve a fitted artifact with `execution_id` and `result_id`. F-014 and F-026 can consume the snapshot and scoped result metadata. F-012 and F-013 can reuse independent pipelines and fold-safe evaluation without using the final holdout for tuning.
 
-A downloaded pipeline should contain the fitted preprocessing and estimator, with feature schema and environment/version information documented or provided as metadata. Joblib/pickle-style artifacts are only for trusted use: never accept them as user uploads or load untrusted artifacts. The serialization format and storage details remain to be finalized.
+### Statistical conventions
+
+Observation counts include missing rows. Missing percentages use all scoped rows. Unique counts exclude missing values. Numerical moments and quantiles use finite values only, with sample standard deviation (ddof 1) and linear quartile interpolation. Box plots use Tukey whiskers at the most extreme observations within 1.5 interquartile ranges of each quartile and show bounded outlier markers. Correlations use pairwise finite values and have a fixed −1 to +1 scale. Spearman uses average ranks on the valid pairs. Undefined coefficients are null. Binary targets display the explicit 0/1 mapping in lexical label order. Nominal multiclass targets use class frequencies rather than numeric encodings. Scatter plots are bounded separately from training and scoring. Categorical plots report top frequencies, the aggregated remainder and missing observations.
+
+The full-dataset scope helps inspect a CSV before configuring an experiment. Selecting features based on full-dataset relationships can influence the held-out test through manual choice. Prefer training-partition analysis for feature and preprocessing decisions. Comparing many models using the same test scores does not reserve a second independent final evaluation. Cross-validation and tuning remain follow-up work.
+
+### Configurable local budgets
+
+Set positive integer `MLWB_…` environment variables before starting the API and restart it to apply changes. For example, in PowerShell set `$env:MLWB_MAX_LOGISTIC_ITERATIONS = '10000'`. The catalog then advertises the same iteration limit the API enforces. Existing defaults were preserved.
+
+| Setting (prefix `MLWB_`) | Default | Scope |
+| --- | ---: | --- |
+| `MAX_FILE_BYTES` | 10 MiB | Uploaded CSV file payload |
+| `MAX_JSON_BYTES` | 256 KiB | JSON mutation bodies |
+| `MAX_ROWS`, `MAX_COLUMNS`, `MAX_CELLS` | 100,000 / 100 / 1,000,000 | Parsed CSV dimensions |
+| `MAX_DATASETS`, `MAX_DATASET_BYTES` | 4 / 64 MiB | Resident datasets and estimated frame size |
+| `MAX_MODELS`, `MAX_PREPROCESSING` | 8 / 8 | Candidates of each kind per configuration |
+| `MAX_COMBINATIONS`, `MAX_CONCURRENT_RUNS` | 64 / 1 | Candidate count per run and active runs per API process |
+| `MAX_EXECUTIONS`, `MAX_RESULTS` | 32 / 256 | Resident runs and reserved candidate slots, including failures |
+| `MAX_ARTIFACT_BYTES` | 512 MiB | Estimated total fitted artifact storage |
+| `MAX_LOGISTIC_ITERATIONS` | 2,000 | Logistic regression catalog maximum |
+| `MAX_ANALYSIS_COLUMNS`, `MAX_ANALYSIS_WORK` | 20 / 25,000,000 | Selected analysis columns and estimated row/column work units |
+| `MAX_ANALYSIS_REQUESTS` | 2 | Concurrent analysis workers per API process |
+| `MAX_PLOT_POINTS`, `MAX_PLOT_CATEGORIES` | 500 / 20 | Scatter samples and displayed class/category groups |
+
+Training and result logs contain operation and candidate IDs, failure stages and duration. Public failure details omit tracebacks and arbitrary exception messages. The API accepts only allowlisted estimator construction and performs no model deserialization. Before F-011 deployment, add authenticated ownership, request quotas and rate limits, worker isolation and memory/CPU enforcement, artifact retention policy and deployment-specific logging review.
 
 ## Testing and delivery
 

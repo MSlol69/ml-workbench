@@ -4,7 +4,7 @@ ML Workbench is a Python-based machine learning project being developed into a w
 
 ## Project status
 
-**In development — validated experiment drafts available.** Upload shared CSVs, set dataset defaults, and configure independent drafts with target, task, preprocessing and model candidates. The backend validates each configuration against the resident data and its catalog. Browser training and model download are planned.
+**In development — local training and results available.** Upload CSVs, explore the training partition, configure candidates and compare holdout results. Pipeline download is tracked in F-008.
 
 ### Existing engine capabilities
 
@@ -42,7 +42,7 @@ python -m venv .venv
 Start the API from the repository root.
 
 ```powershell
-.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+.\.venv\Scripts\python.exe -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --no-access-log
 ```
 
 From a second PowerShell terminal, call the health endpoint. Expect HTTP `200` and `{"status":"ok"}`.
@@ -85,7 +85,7 @@ The project uses AI-assisted development with requirement-based tests, explicit 
 4. On **Preprocessing**, add a configuration and choose categorical encoding, such as **One-hot encoder**. On **Models**, choose **Decision tree classifier** and add it as a candidate. Review the tab indicators and readiness message.
 5. Duplicate the draft to edit its candidates independently, or make a second draft with the same file and `total_eur` as a regression target.
 
-Use a comma-delimited UTF-8 `.csv` with a header and at least one data row. The limits are 10 MiB, 100,000 rows, 100 columns and 1,000,000 cells. The preview shows source text before dtype inference. The local API holds up to four datasets and 64 MiB of estimated DataFrame memory until deletion or API restart. Drafts are temporary in the current page and disappear on reload or tab close. See [workspace design](docs/frontend_design.md) for the architecture and upcoming workflow.
+Use a comma-delimited UTF-8 `.csv` with a header and at least one data row. The limits are 10 MiB, 100,000 rows, 100 columns and 1,000,000 cells. The preview shows source text before dtype inference. The local API holds up to four datasets and 64 MiB of estimated DataFrame memory until deletion or API restart. Unsubmitted drafts are temporary in the current page. See [workspace design](docs/frontend_design.md) for experiment and execution ownership.
 
 The local API provides the configuration catalog at `GET /api/options` and draft validation at `POST /api/experiments/validate`. See [API boundaries](docs/architecture.md#api-boundaries) for contracts and limits.
 
@@ -101,3 +101,10 @@ The local API provides the configuration catalog at `GET /api/options` and draft
 - [Future database design](docs/database_design.md)
 
 Demo screenshots and a public demo link are planned. Only synthetic or appropriately licensed demonstration datasets should be published.
+
+
+## Run an experiment in the browser
+
+Upload a CSV, create an experiment and choose its dataset, task and target in Data. Inspect the training partition's column statistics and relationships before selecting features. Add one or more models and optional preprocessing configurations, review the holdout in Training and start the run. Results presents sortable metrics, computation time, individual evaluation charts and safe descriptions of failed combinations. Duplicate & Edit copies a configuration into a separate draft.
+
+Accepted executions and fitted pipelines are held by the local API process. Reloading the browser recovers accepted runs. Restarting the API clears uploads, executions and pipelines. The [architecture](docs/architecture.md#configurable-local-budgets) documents environment settings, analysis conventions and retention. Pipeline downloads are tracked under F-008.

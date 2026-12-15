@@ -14,14 +14,15 @@ Reach a credible, demonstrable portfolio MVP quickly so the owner can apply for 
 | 3 — First vertical slice (complete locally) | CSV upload and selection | Browser uploads demo CSV, shows preview, selects target/task and handles invalid input | F-005 |
 | 3.1 — Workspace foundation (complete locally) | Routed multi-experiment workspace | Manage shared uploads, preserve draft-specific selections and verify keyboard and responsive layouts | F-025 |
 | 4 — Training configuration (complete locally) | Configurable, validated browser drafts | Shared dataset defaults, independent draft overrides, trusted catalog and structured readiness | F-006, F-023, F-027 |
-| 5 — Execution and comparison | End-to-end model training | Shared configurable split, immutable snapshots, lifecycle and deletion rules, stable results and visible failures | F-007 |
+| 5 — Execution and comparison (verified locally) | End-to-end model training | Shared configurable split, immutable snapshots, lifecycle and deletion rules, stable results and visible failures | F-007, F-019, F-028–029, F-034–035, F-038 |
 | 6 — Export | Full functional MVP | Any successful fitted pipeline can be downloaded and reloaded in a trusted compatible environment | F-008 |
+| 6.1 — Model selection and final evaluation (proposed) | Automate candidate tuning after pipeline export | Reproducible CV and bounded GridSearchCV on training rows, distinct website Test Results from the untouched holdout | F-012, F-013 |
 | 7 — Application-ready portfolio | Polished UI and verified project presentation | README setup, screenshots, demo dataset, repeatable walkthrough, CI test/build; review public repository readiness | F-009, F-010 |
 | 8 — Delivery | Portable or hosted demo | Reproducible Docker packaging; optional public demo only with safe isolation and limits | F-010, F-011 |
-| 9 — ML expansion | Improved evaluation/tuning | Cross-validation and bounded search with no holdout leakage | F-012, F-013 |
-| 10 — Persistence and extras | Saved experiments and further features | Requirements and ownership/lifecycle design agreed first | F-014, F-026 proposal |
+| 9 — Experiment report and visualization (proposed) | Share final test results and inspect fitted behavior | Report uses the website test results. Establish an interpretable fit view before expanding to multiple features. | F-026, F-044 |
+| 10 — Persistence and extras | Saved experiments and further features | Requirements and ownership/lifecycle design agreed first | F-014 |
 
-The engine and local web workspace are ready for training configuration. F-007 still owns browser execution, structured failures and result identity. Add tests alongside each feature and extend CI as checks become reproducible.
+The local workspace now supports analysis, training and comparison. Pipeline export completes the functional MVP gate. Prioritize cross-validation and grid search immediately afterward, before general portfolio polish. The execution and EDA review also identifies focused usability follow-ups in F-039–F-047.
 
 ## MVP acceptance gate
 
@@ -29,6 +30,6 @@ A clean checkout can be set up and launched by following the README. A user can 
 
 A public demo is a separate release decision; a local demonstration and screenshots are acceptable while hosting safety and costs are unresolved. Do not delay applications solely for deferred scope. Be explicit about what is implemented versus planned in application materials.
 
-## Next implementation task (phase 5)
+## Next implementation task (phase 6)
 
-F-007 connects validated configurations to real executions. Validate the submitted snapshot and split, lock training settings during running and after success, and expose stable results and safe candidate failures.
+F-008 makes every successful fitted pipeline downloadable by scoped execution and result ID. Validate the selected association and verify a round trip on raw features in a trusted, compatible environment.
