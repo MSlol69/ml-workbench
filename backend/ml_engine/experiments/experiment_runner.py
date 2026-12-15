@@ -1,6 +1,7 @@
 from sklearn.pipeline import Pipeline
 from sklearn.base import clone
 from .experiment import Experiment
+from backend.ml_engine.datasets.validation import get_feature_types, require_observed_features
 from backend.ml_engine.preprocessing.pipeline_builder import build_pipeline
 from .experiment_result import ExperimentResult
 from backend.ml_engine.models.model_config import ModelConfig
@@ -56,22 +57,7 @@ class ExperimentRunner:
         Raises:
             ValueError: At least one feature column has an unsupported dtype.
         """
-        numerical_columns = X_train.select_dtypes(
-            include="number", exclude=["timedelta", "complex"]
-        ).columns.tolist()
-        categorical_columns = X_train.select_dtypes(include=["object", "category", "string", "bool"]).columns.tolist()
-        supported_columns = set(numerical_columns + categorical_columns)
-        unsupported = [
-            f"{column!r} ({dtype})" for column, dtype in X_train.dtypes.items()
-            if column not in supported_columns
-        ]
-        if unsupported:
-            raise ValueError(
-                f"Not all columns can be resolved: {', '.join(unsupported)}. "
-                "Remove these columns or convert them to supported feature types before training."
-            )
-        return {"numerical": numerical_columns,
-                "categorical": categorical_columns}
+        return get_feature_types(X_train)
 
     def _run_combination(self,
                          model_config: ModelConfig,
@@ -147,12 +133,7 @@ class ExperimentRunner:
 
         results = []
         columns = self._get_column_types(X_train)
-        if not any(
-            values.notna().any()
-            for features in (X_train, X_test)
-            for _, values in features.items()
-        ):
-            raise ValueError("The dataset has no observed feature values. Provide at least one usable feature.")
+        require_observed_features(X_train, X_test)
         for model in models:
             for preprocessing_config in preprocessing_configs:
                 try:

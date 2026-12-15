@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import ActionDialog from '../components/ActionDialog';
 import DatasetUpload from '../features/datasets/DatasetUpload';
+import DefaultTargetDialog from '../features/datasets/DefaultTargetDialog';
 import { formatBytes, formatTimestamp } from '../features/datasets/format';
 import StorageUsage from '../features/datasets/StorageUsage';
 import { useWorkspace } from '../state/WorkspaceContext';
@@ -11,6 +12,7 @@ export default function DatasetsPage() {
   const { inventory, inventoryError, inventoryLoading, refreshInventory, experiments,
     mutation, upload, removeDataset } = useWorkspace();
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [pendingTarget, setPendingTarget] = useState(null);
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState(null);
   const references = experiments.filter((entry) => entry.datasetId === pendingDelete?.dataset_id);
@@ -59,10 +61,21 @@ export default function DatasetsPage() {
           <section className="panel" aria-labelledby="inventory-heading">
             <h2 id="inventory-heading">Datasets</h2>
             {inventory.datasets.length
-              ? <DatasetTable datasets={inventory.datasets} busy={Boolean(mutation)} onDelete={setPendingDelete} />
+              ? <DatasetTable datasets={inventory.datasets} busy={Boolean(mutation)} onDelete={setPendingDelete}
+                onEditTarget={(dataset) => {
+                  setNotice(null);
+                  setError(null);
+                  setPendingTarget(dataset);
+                }} />
               : <p className="empty-state">No datasets uploaded</p>}
           </section>
         </>
+      )}
+      {pendingTarget && (
+        <DefaultTargetDialog dataset={pendingTarget} onCancel={() => setPendingTarget(null)} onSaved={(message) => {
+          setPendingTarget(null);
+          setNotice(message);
+        }} />
       )}
       {pendingDelete && (
         <ActionDialog title="Delete dataset" onCancel={() => setPendingDelete(null)}>
@@ -84,14 +97,14 @@ export default function DatasetsPage() {
 }
 
 /** Inventory metadata comes from the server. The original size is the uploaded CSV size. */
-function DatasetTable({ datasets, busy, onDelete }) {
+function DatasetTable({ datasets, busy, onDelete, onEditTarget }) {
   return (
     <div className="table-scroll" tabIndex={0} role="region" aria-label="Dataset inventory">
       <table className="data-table">
         <caption className="visually-hidden">Available datasets</caption>
         <thead><tr>
           <th scope="col">File</th><th scope="col">CSV size</th><th scope="col">Uploaded</th>
-          <th scope="col">Actions</th>
+          <th scope="col">Default target</th><th scope="col">Actions</th>
         </tr></thead>
         <tbody>
           {datasets.map((dataset) => (
@@ -102,6 +115,11 @@ function DatasetTable({ datasets, busy, onDelete }) {
               </th>
               <td>{formatBytes(dataset.original_size_bytes)}</td>
               <td><time dateTime={dataset.uploaded_at}>{formatTimestamp(dataset.uploaded_at)}</time></td>
+              <td>
+                <span className="dataset-id column-name">{dataset.default_target ?? 'None'}</span>
+                <button className="button button-quiet" disabled={busy}
+                  onClick={() => onEditTarget(dataset)}>Edit default target</button>
+              </td>
               <td><button className="button button-quiet" disabled={busy} onClick={() => onDelete(dataset)}>Delete</button></td>
             </tr>
           ))}

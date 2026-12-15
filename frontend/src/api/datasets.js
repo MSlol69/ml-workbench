@@ -35,6 +35,15 @@ export function deleteDataset(id) {
     null, 'Could not delete the dataset.');
 }
 
+/** Set or clear the resident dataset default without editing any experiment. */
+export function patchDatasetTarget(id, target) {
+  return request(`${endpoint}/${encodeURIComponent(id)}/target`, {
+    method: 'PATCH',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ target }),
+  }, 200, isMetadata, 'Could not save the default target.');
+}
+
 /** Translate fetch and protocol errors without exposing unexpected server details. */
 async function request(url, options, status, validate, fallback) {
   let response;
@@ -70,6 +79,7 @@ function isMetadata(value) {
     && isCount(value.row_count) && value.row_count > 0
     && isCount(value.column_count) && value.column_count > 0
     && isCount(value.original_size_bytes) && isCount(value.estimated_memory_bytes)
+    && (value.default_target === null || (typeof value.default_target === 'string' && value.default_target.trim().length > 0))
     && typeof value.uploaded_at === 'string' && Number.isFinite(Date.parse(value.uploaded_at));
 }
 
@@ -79,6 +89,7 @@ function isDetail(value) {
     && Array.isArray(value.columns) && value.columns.length === value.column_count
     && value.columns.every((column) => typeof column === 'string' && column.trim().length > 0)
     && new Set(value.columns).size === value.column_count
+    && (value.default_target === null || value.columns.includes(value.default_target))
     && Array.isArray(value.preview) && value.preview.length === Math.min(value.row_count, 10)
     && value.preview.every((row) => Array.isArray(row) && row.length === value.column_count
       && row.every((cell) => cell === null || typeof cell === 'string'));

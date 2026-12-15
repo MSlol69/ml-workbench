@@ -19,8 +19,8 @@ class DatasetStorageFull(ValueError):
 class StoredDataset:
     """Hold shared input data and immutable preview metadata for one upload.
 
-    The engine dataset is shared read-only by convention. Each experiment owns
-    its target selection and must avoid changing the stored engine object.
+    Feature values and the preview are shared read-only. Dataset management
+    may change the default target, while each experiment owns its own target.
 
     Attributes:
         dataset_id: UUID assigned to this upload.
@@ -54,6 +54,11 @@ class StoredDataset:
     def column_count(self) -> int:
         """Return the number of source columns."""
         return len(self.columns)
+
+    @property
+    def default_target(self) -> str | None:
+        """Read the current dataset default for inventory and detail responses."""
+        return self.dataset.y_label
 
 
 class DatasetStore:
@@ -137,6 +142,24 @@ class DatasetStore:
     def list(self) -> tuple[StoredDataset, ...]:
         """Return a snapshot of the resident uploads in insertion order."""
         return tuple(self._entries.values())
+
+    def set_default_target(self, dataset_id: UUID, target: str | None) -> StoredDataset | None:
+        """Update only the default of an available upload without changing accounting.
+
+        Args:
+            dataset_id: Identifier received when the dataset was uploaded.
+            target: Exact source column label, or None to clear the default.
+
+        Returns:
+            The updated entry, or None if the dataset is unavailable.
+
+        Raises:
+            ValueError: The target is absent, leaving the previous default intact.
+        """
+        entry = self._entries.get(dataset_id)
+        if entry is not None:
+            entry.dataset.set_y_label(target)
+        return entry
 
     @property
     def estimated_memory_bytes(self) -> int:

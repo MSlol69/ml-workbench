@@ -40,7 +40,11 @@ Node.js is the frontend development/build runtime; npm manages frontend dependen
 | `backend/app/main.py` | Create the FastAPI app and mount API routes | Existing |
 | `backend/app/api/health.py` | Health endpoint and response schema | Existing |
 | `backend/app/api/datasets.py` | Upload, inventory, preview, deletion and HTTP error mapping | Existing |
+| `backend/app/api/experiments.py` | Configuration catalog and read-only preflight endpoints | F-006 |
 | `backend/app/schemas/dataset.py` | Pydantic dataset, inventory and resource schemas | Existing |
+| `backend/app/schemas/experiment_configuration.py` | Request, catalog and issue schemas and candidate limits | F-006 |
+| `backend/app/services/configuration_catalog.py` | Trusted estimator factories, parameter rules and engine-backed preprocessing metadata | F-006 |
+| `backend/app/services/configuration_validation.py` | Validate full data, model settings and preprocessing without fitting | F-006 |
 | `backend/app/services/dataset_upload.py` | CSV structure validation, preview and Dataset construction | Existing |
 | `backend/app/core/dataset_store.py` | Bounded process-local UUID store with explicit deletion | Existing |
 | `frontend/` | Node dependencies, Vite development server and frontend test/build configuration | Existing |
@@ -62,7 +66,7 @@ The frontend API client uses the relative `/api` prefix. In development, the bro
 
 ## API boundaries
 
-Health and dataset management are implemented. Catalog, training, inspection and download are proposed interfaces. Execution and result contracts will be refined as those features are implemented.
+Health and dataset management are implemented. F-006 adds catalog, default-target management and preflight validation. Execution, inspection and download are later interfaces.
 
 | Operation | Interface | Response |
 | --- | --- | --- |
@@ -70,17 +74,38 @@ Health and dataset management are implemented. Catalog, training, inspection and
 | Upload | `POST /api/datasets` with multipart field `file` | HTTP `201` with dataset metadata, columns and preview. HTTP `409` when remaining storage is exhausted. |
 | Inventory | `GET /api/datasets` | HTTP `200` with `datasets`, `storage` and `limits` |
 | Preview | `GET /api/datasets/{dataset_id}` | HTTP `200` with metadata, columns and preview. HTTP `404` if unavailable. |
+| Set or clear dataset default | `PATCH /api/datasets/{dataset_id}/target` | HTTP `200` with updated metadata for `{"target":"column"}` or `{"target":null}`. HTTP `404` if unavailable and `422` for invalid input. |
 | Delete dataset | `DELETE /api/datasets/{dataset_id}` | HTTP `204` on deletion. HTTP `404` if unavailable. |
 | Catalog | `GET /api/options` | Supported models, parameters, preprocessing |
+| Validate draft | `POST /api/experiments/validate` | HTTP `200` with `ready` and structured `issues`. HTTP `422` for malformed or over-limit requests. |
 | Train | `POST /api/experiments` | Experiment ID, results and failed combinations |
 | Inspect | `GET /api/experiments/{experiment_id}` | Result metadata and status |
 | Download | `GET /api/experiments/{experiment_id}/results/{result_id}/download` | Serialized pipeline artifact |
 
 Use validated request schemas, JSON-safe numeric values and safe public errors. Store ownership/session scope with temporary IDs or explicitly restrict a local MVP to a single user. Define artifact lifetime and cleanup. Bound upload sizes, combinations, parameters and training resources before making a demo publicly accessible. Do not persist uploaded data by default or log its contents.
 
+FastAPI validates drafts against the full resident data and trusted catalog without fitting estimators or saving drafts. Dataset management alone may update the shared default target. Validation and execution receive the explicit draft target, including an explicit missing selection during preflight.
+
+The preflight body contains `dataset_id`, `target`, `task`, `preprocessing` and `models`. Draft data selections may be null. Each candidate has an independent `id` and `name`. Models add `model_id` and `parameters`, while preprocessing candidates supply the four step values. Each issue identifies its `severity`, `section`, `code` and `message`, plus `candidate_id` and `field` when applicable. Warnings are advisory. Readiness covers known preflight errors and leaves fit-time compatibility and selected split feasibility for execution.
+
+The catalog allows up to eight model candidates and eight explicit preprocessing configurations per draft, limiting a future run to 64 combinations before additional execution safeguards. It describes the five classifiers and five regressors below. Values outside the listed inclusive ranges are rejected.
+
+| Models | Editable parameters |
+| --- | --- |
+| LogisticRegression | `C` 0.0001–1,000 (default 1), `max_iter` 1–2,000 (500), `random_state` |
+| LinearRegression | `fit_intercept` boolean (true) |
+| KNeighborsClassifier, KNeighborsRegressor | `n_neighbors` 1–100 (5), `weights` uniform or distance (uniform) |
+| DecisionTreeClassifier, DecisionTreeRegressor | `max_depth`, `min_samples_split` 2–100 (2), `random_state` |
+| RandomForestClassifier, RandomForestRegressor | `n_estimators` 1–200 (100), `max_depth`, `random_state` |
+| SVC, SVR | `C` 0.0001–1,000 (1), `kernel` linear, poly, rbf or sigmoid (rbf), `gamma` scale or auto (scale) |
+
+`max_depth` accepts integers 1–64 (default 20) or explicit null to use the estimator's remaining stopping criteria. `random_state` accepts integers 0–4,294,967,295 (default 42) or null to leave estimator randomness unseeded. It is independent of the future split seed. The ranges constrain local experimentation. They do not replace execution-time limits.
+
+F-007 will own the immutable snapshot, run states, server-side locks and authoritative completed-experiment cascade on explicit dataset deletion. See [F-007 lifecycle criteria](requirements.md#f-007-execution-and-lifecycle-acceptance-criteria).
+
 The upload route accepts a single CSV part. It counts incoming body bytes before parsing the form. Starlette owns the temporary file and closes it when form processing ends. The CSV service checks structural limits, captures up to ten rows as source text and constructs a `Dataset` through the engine in a worker thread. The response schema documents ordered preview rows with JSON null for empty fields. The upload returns a JSON `detail` string for expected errors, with `400` for invalid multipart input, `413` for exceeded limits, `415` for unsupported formats, `422` for invalid CSV contents or filenames, and `429` for concurrent uploads.
 
-Metadata reports `original_size_bytes`, `estimated_memory_bytes`, UTC `uploaded_at` and table dimensions separately. The store keeps up to four datasets and 64 MiB of estimated DataFrame memory in one local process. Full storage rejects new uploads and preserves existing IDs. IDs expire on deletion or restart. Later experiment configuration will resolve the ID and validate the target, available features, split and task-specific compatibility.
+Metadata reports `original_size_bytes`, `estimated_memory_bytes`, UTC `uploaded_at`, table dimensions and the nullable `default_target`. The store keeps up to four datasets and 64 MiB of estimated DataFrame memory in one local process. Full storage rejects new uploads and preserves existing IDs. IDs expire on deletion or restart. Changing the default leaves the data and storage totals intact.
 
 ## ML integrity and model export
 

@@ -1,14 +1,12 @@
 from numbers import Integral, Real
 from typing import Literal
 
-import numpy as np
 import pandas as pd
-from pandas.api.types import is_bool_dtype, is_complex_dtype, is_numeric_dtype
 from sklearn.base import is_classifier, is_regressor
 from sklearn.model_selection import train_test_split
-from sklearn.utils.multiclass import type_of_target
 
 from backend.ml_engine.datasets.dataset import Dataset
+from backend.ml_engine.datasets.validation import validate_target
 from backend.ml_engine.models.model_config import ModelConfig
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 
@@ -107,30 +105,7 @@ class Experiment:
             raise ValueError("random_state must be an integer between 0 and 4294967295.")
 
         X, y = self.dataset.get_features_target(self.target)
-        if X.shape[1] == 0:
-            raise ValueError("Select a dataset with at least one feature column besides the target.")
-        if y.isna().any():
-            raise ValueError("The target contains missing values. Provide a label for every row.")
-        if is_numeric_dtype(y.dtype) and not np.isfinite(y.to_numpy()).all():
-            raise ValueError("The target must contain only finite values.")
-
-        task = self.model_task()
-        if task == "regression" and (
-            not is_numeric_dtype(y.dtype) or is_bool_dtype(y.dtype) or is_complex_dtype(y.dtype)
-        ):
-            raise ValueError("Regression requires a real numeric target.")
-        class_count = 0
-        if task == "classification":
-            classification_error = "Classification requires discrete class labels, such as strings or integers."
-            try:
-                target_type = type_of_target(y)
-            except (TypeError, ValueError):
-                raise ValueError(classification_error) from None
-            if target_type not in {"binary", "multiclass"}:
-                raise ValueError(classification_error)
-            class_count = y.nunique()
-            if class_count < 2:
-                raise ValueError("Classification requires at least two classes in the target.")
+        class_count = validate_target(X, y, self.model_task())
 
         try:
             train_rows, test_rows = train_test_split(

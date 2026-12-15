@@ -4,7 +4,7 @@ ML Workbench is a Python-based machine learning project being developed into a w
 
 ## Project status
 
-**In development — multi-experiment workspace available.** The React frontend manages shared CSV uploads and independent experiment drafts with dataset previews, target and task selection. The Python engine handles preprocessing, training and evaluation. Browser training and model download are planned.
+**In development — validated experiment drafts available.** Upload shared CSVs, set dataset defaults, and configure independent drafts with target, task, preprocessing and model candidates. The backend validates each configuration against the resident data and its catalog. Browser training and model download are planned.
 
 ### Existing engine capabilities
 
@@ -81,10 +81,13 @@ The project uses AI-assisted development with requirement-based tests, explicit 
 
 1. Start FastAPI and Vite using the commands above, then open the local workbench.
 2. In **Uploaded Data**, choose the [synthetic orders CSV](examples/demo-orders.csv) and click **Upload CSV**.
-3. Click **New Experiment** and choose the file on the **Data** tab. Inspect the first ten rows of twelve and select `returned` and **Classification**.
-4. Create another draft referencing the same file and select `total_eur` and **Regression**. Switch between them using **All Experiments** or the sidebar.
+3. Use **Edit default target** to set `returned`. Click **New Experiment** and choose the file on **Data**. The draft copies the default and highlights **Target (y)**. Choose **Classification**.
+4. On **Preprocessing**, add a configuration and choose categorical encoding, such as **One-hot encoder**. On **Models**, choose **Decision tree classifier** and add it as a candidate. Review the tab indicators and readiness message.
+5. Duplicate the draft to edit its candidates independently, or make a second draft with the same file and `total_eur` as a regression target.
 
 Use a comma-delimited UTF-8 `.csv` with a header and at least one data row. The limits are 10 MiB, 100,000 rows, 100 columns and 1,000,000 cells. The preview shows source text before dtype inference. The local API holds up to four datasets and 64 MiB of estimated DataFrame memory until deletion or API restart. Drafts are temporary in the current page and disappear on reload or tab close. See [workspace design](docs/frontend_design.md) for the architecture and upcoming workflow.
+
+The local API provides the configuration catalog at `GET /api/options` and draft validation at `POST /api/experiments/validate`. See [API boundaries](docs/architecture.md#api-boundaries) for contracts and limits.
 
 ## Documentation
 

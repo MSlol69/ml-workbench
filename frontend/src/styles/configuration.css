@@ -1,0 +1,104 @@
+/* Keep editing controls usable on narrow screens while allowing short fields to share space. */
+.candidate-card {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+}
+
+.candidate-heading,
+.configuration-readiness {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.candidate-heading > div,
+.candidate-heading > .field {
+  flex: 1 1 15rem;
+  min-inline-size: 0;
+}
+
+.candidate-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-4);
+}
+
+.parameter-field {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.parameter-field > select,
+.parameter-field > input[type="number"] {
+  width: 100%;
+  min-block-size: var(--target-size);
+  padding: var(--space-2) var(--space-3);
+  border: var(--stroke) solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.parameter-field > input[type="checkbox"],
+.nullable-choice input {
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--accent);
+}
+
+.nullable-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--target-size);
+  font-size: var(--font-small);
+}
+
+.parameter-description {
+  font-size: var(--font-small);
+}
+
+/* Icons and visible severity words reinforce the shared status colors. */
+.tab-check {
+  display: inline-block;
+  margin-inline-start: var(--space-2);
+  font-weight: 700;
+}
+
+.tab-check[data-status="Valid"] { color: var(--success); }
+.tab-check[data-status="Warning"] { color: var(--warning); }
+.tab-check[data-status="Error"] { color: var(--danger); }
+
+.configuration-readiness {
+  align-items: center;
+}
+
+.configuration-issues {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.configuration-issues li,
+.configuration-notice {
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 0.2rem solid currentColor;
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.configuration-issues strong { margin-inline-end: var(--space-1); }
+.configuration-issues [data-severity="error"],
+.configuration-notice[data-severity="error"] { color: var(--danger); background: var(--danger-soft); }
+.configuration-issues [data-severity="warning"] { color: var(--warning); background: var(--warning-soft); }

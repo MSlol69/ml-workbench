@@ -7,6 +7,7 @@ import './styles/theme.css';
 import './styles/layout.css';
 import './styles/components.css';
 import './styles/workspace.css';
+import './styles/configuration.css';
 
 // Mount the component tree in the element declared by index.html.
 // In development, StrictMode runs an extra effect setup and cleanup cycle to reveal missing cleanup.

@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { checkApiHealth } from '../api/client';
-import { deleteDataset, listDatasets, uploadDataset } from '../api/datasets';
+import { deleteDataset, listDatasets, patchDatasetTarget, uploadDataset } from '../api/datasets';
 
 const WorkspaceContext = createContext(null);
 export const MAX_EXPERIMENT_NAME = 120;
-const initialConfig = { datasetId: '', datasetName: '', target: '', task: '' };
+const initialConfig = { datasetId: '', datasetName: '', target: '', task: '', preprocessing: [], models: [] };
 
 /** Read temporary workspace data and commands from outside the route tree. */
 export function useWorkspace() {
@@ -25,9 +25,14 @@ export function WorkspaceProvider({ children }) {
     const name = source ? `${source.name.slice(0, MAX_EXPERIMENT_NAME - 5)} copy`
       : `Experiment ${nextNumber.current++}`;
     const updatedAt = new Date().toISOString();
-    const config = source
-      ? { datasetId: source.datasetId, datasetName: source.datasetName, target: source.target, task: source.task }
-      : initialConfig;
+    // Candidate settings are primitive values. Copy each record and its parameter map to avoid sharing edits.
+    const config = source ? {
+      datasetId: source.datasetId, datasetName: source.datasetName, target: source.target, task: source.task,
+      preprocessing: source.preprocessing.map((item) => ({ ...item, id: globalThis.crypto.randomUUID() })),
+      models: source.models.map((item) => ({
+        ...item, id: globalThis.crypto.randomUUID(), parameters: { ...item.parameters },
+      })),
+    } : initialConfig;
     setExperiments((previous) => [...previous, { id, name, updatedAt, ...config }]);
     return id;
   }
@@ -36,7 +41,7 @@ export function WorkspaceProvider({ children }) {
   function updateExperiment(id, changes) {
     const updatedAt = new Date().toISOString();
     setExperiments((previous) => previous.map((entry) => (
-      entry.id === id ? { ...entry, ...changes, updatedAt } : entry
+      entry.id === id ? { ...entry, ...(typeof changes === 'function' ? changes(entry) : changes), updatedAt } : entry
     )));
   }
 
@@ -77,7 +82,7 @@ function useConnection() {
     return () => controller.abort();
   }, [attempt]);
 
-  return { connection, retryConnection };
+  return { connection, retryConnection, connectionAttempt: attempt };
 }
 
 /** Refresh authoritative inventory and prevent late responses from overwriting newer snapshots. */
@@ -136,6 +141,15 @@ function useInventory() {
   return {
     inventory, inventoryError, inventoryLoading, refreshInventory, mutation,
     upload: (file) => mutate('upload', () => uploadDataset(file)),
+    updateDatasetTarget: (id, target) => mutate('target', async () => {
+      const metadata = await patchDatasetTarget(id, target);
+      // The confirmed PATCH value is usable even if the following inventory refresh fails.
+      setInventory((current) => current && {
+        ...current,
+        datasets: current.datasets.map((entry) => (entry.dataset_id === id ? metadata : entry)),
+      });
+      return metadata;
+    }),
     removeDataset: (id) => mutate('delete', () => deleteDataset(id)),
   };
 }

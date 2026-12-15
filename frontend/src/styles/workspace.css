@@ -61,6 +61,7 @@
 }
 
 .experiment-tabs a {
+  position: relative; /* Contain the hidden status text inside the scrollable tab. */
   flex: none;
   padding: var(--space-2) var(--space-3);
   color: var(--muted);
@@ -82,6 +83,58 @@
   min-inline-size: 7rem;
   max-inline-size: 18rem;
   white-space: pre-wrap;
+}
+
+/* Mark the prediction column with both a text label and a continuous vertical edge. */
+.preview-table [data-column-role='target'] {
+  background: var(--accent-soft);
+  border-inline-start: 0.125rem solid var(--accent);
+}
+
+.target-marker {
+  display: block;
+  color: var(--accent-hover);
+  margin-block-start: var(--space-1);
+}
+
+/* Bound the suggestions independently from the page and preserve literal column names. */
+.column-selector {
+  inline-size: min(100%, 30rem);
+}
+
+.column-name {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.column-options {
+  max-block-size: 15rem;
+  overflow: auto;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1);
+  border: var(--stroke) solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.column-options [role='option'] {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--target-size);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-weight: 400;
+}
+
+.column-options [aria-selected='true'] {
+  font-weight: 700;
+}
+
+.column-options :is([data-active='true'], [role='option']:hover) {
+  background: var(--accent-soft);
+  outline: var(--stroke) solid var(--accent);
 }
 
 .dialog-form {

@@ -24,7 +24,7 @@ export default function AboutPage() {
       </section>
       <section className="panel" aria-labelledby="about-availability">
         <h2 id="about-availability">Current availability</h2>
-        <p>The local workspace manages temporary CSV datasets and independent experiment drafts. Model configuration, training from the browser, result comparison and pipeline export are planned.</p>
+        <p>The local workspace manages temporary CSV datasets and validates independent experiment configurations. Browser training, result comparison and pipeline export are planned.</p>
       </section>
     </div>
   );

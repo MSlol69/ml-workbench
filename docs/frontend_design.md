@@ -33,13 +33,13 @@ Menu opens a modal navigation drawer.
 | Route | Responsibility |
 | --- | --- |
 | `/` | Redirect to Uploaded Data |
-| `/datasets` | CSV upload, authoritative inventory and capacities, explicit deletion |
+| `/datasets` | CSV upload, authoritative inventory and capacities, editable default targets, explicit deletion |
 | `/experiments` | Search and filter drafts, create and manage them |
 | `/experiments/:id` | Redirect a valid draft to its Data tab |
-| `/experiments/:id/data` | Choose an upload, inspect a bounded preview, filter columns and set the target and task |
-| `/experiments/:id/preprocessing` | Planned collection of named preprocessing configurations |
-| `/experiments/:id/models` | Planned collection of candidates and parameter inputs driven by a backend catalog |
-| `/experiments/:id/training` | Planned split settings, candidate count, validation and execution |
+| `/experiments/:id/data` | Choose an upload, target and task, and inspect its X/y preview |
+| `/experiments/:id/preprocessing` | Named preprocessing configurations generated from the catalog |
+| `/experiments/:id/models` | Named candidates and parameter inputs generated from the catalog |
+| `/experiments/:id/training` | Planned split settings, candidate count and execution |
 | `/experiments/:id/results` | Planned execution history, comparisons, candidate inspection and artifact downloads |
 | `/settings` | Backend connection, resource limits and lifetime. Preferences can be added here when they have an effect. |
 | `/help` | Current workflow, CSV and task help, links to API and project documentation |
@@ -69,9 +69,11 @@ BrowserRouter
             └─ DataConfiguration → DatasetPreview
 ```
 
-React Context shares the workspace with pages. The provider sits above the routes, so unmounting a page or tab does not discard drafts. Context uses React state and functional updates to preserve neighboring drafts. Each draft owns its UUID, name, last modification time, dataset reference, target and task. Duplicate copies those selections under a fresh UUID. Draft is the only implemented experiment status. Task is kept when a user changes datasets. A target belongs to a specific dataset and resets on replacement. Changing task keeps the target column name. A later model catalog can flag incompatible configurations explicitly.
+React Context shares browser-memory drafts above the routes. Each draft owns its identity, dataset reference, copied target, task and candidate configuration. Duplication copies editable values and creates fresh draft and candidate identities. Dataset changes copy the newly selected dataset default and preserve task and candidates. Task changes preserve target and candidates and flag incompatible models. Tab indicators and a readiness summary show pending, unavailable, warning and error states independently from the draft lifecycle.
 
-The backend owns dataset inventory, limits, usage and preview. The frontend refreshes on mount, window focus, explicit retry and upload or deletion. The API rejects uploads over capacity and keeps resident datasets. A deletion warning lists referencing drafts; the draft keeps a recognizable missing reference until the user replaces it. The Data tab fetches previews on demand and aborts obsolete requests. Search text, the file picker, dialog visibility and sidebar mode remain local UI state.
+The backend owns dataset inventory, defaults, limits, usage and preview. The frontend refreshes on mount, window focus, explicit retry and mutations. A deletion warning lists referencing drafts; the draft keeps its missing reference and candidate configuration until the user selects a replacement. Data requests a preview on demand, and Uploaded Data fetches the columns only when opening a default-target editor. Search text, the file picker, dialog visibility and sidebar mode remain local UI state.
+
+The active experiment validates the configuration after a 250 ms quiet period. Tab navigation keeps the same validation state. A different draft starts an independent request. Edits immediately invalidate an earlier response, and cancellation plus request identity prevent late responses from being applied. Model and preprocessing control types, defaults and limits come from the API catalog.
 
 ## Future data relationships
 
@@ -83,14 +85,14 @@ Dataset (shared UUID) ← Experiment draft (editable UUID)
                                          └─ Optional fitted artifact
 ```
 
-Keep the target in experiment configuration. The engine's legacy Dataset class has a mutable target property. A later training service must use a per-run dataset view or a separate target argument so shared uploaded state is independent of concurrent runs. Each execution must capture dataset and feature schema, target, task, model and preprocessing settings and split settings. Candidate results and artifacts belong to that execution, so edits or duplicates of the draft cannot change which configuration produced earlier results.
+Keep the target in experiment configuration. Preflight reads that explicit target without calling the dataset default setter. The future training service passes it to `Experiment(target=...)`. Each execution captures dataset and feature schema, target, task, model and preprocessing settings and split settings. Candidate results and artifacts belong to that execution, so edits or duplicates of the draft cannot change which configuration produced earlier results.
 
-F-006 will introduce model and preprocessing lists on their existing tabs and read options from the validated Python catalog. Training can then summarize the product of the selected model and preprocessing configuration counts. Results can compare executions and expose task-specific charts, failed candidates and downloads by execution and candidate IDs. Later global defaults should initialize newly created drafts and leave existing values intact.
+F-007 will add the combination summary, split settings, execution and results. Running and completed experiments will lock training settings. Duplicate & Edit will copy configuration into a draft without results. Explicit dataset deletion will warn about affected drafts and completed experiments and their artifacts. See [F-007 lifecycle criteria](requirements.md#f-007-execution-and-lifecycle-acceptance-criteria).
 
 ## Decisions and alternatives
 
 - React Router's declarative mode uses links and the browser history without adding framework loaders or a second HTTP layer.
 - Browser-memory drafts keep lifecycle and ownership explicit for the local MVP. Persistence and server-owned execution records can be introduced with their own schemas later.
 - Shared inventory comes from FastAPI. Explicit deletion replaces FIFO eviction because eviction could silently invalidate several drafts.
-- The target filter uses a search input and native select. The native picker provides keyboard navigation and device-appropriate long-list behavior.
+- A shared combobox integrates search and selection for dataset defaults and experiment targets. Search text stays temporary until selection, and the preview labels target and features without relying on color.
 - Supporting pages expose actual capabilities and planned responsibilities. Future controls belong on their respective pages once backed by implemented behavior.

@@ -23,8 +23,8 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 | F-003 | FastAPI foundation and input validation | P0 | In progress | [Health endpoint slice](#f-003--fastapi-application-and-health-endpoint) complete; REQ-001–007 and REQ-013 remain for later API work |
 | F-004 | React/Vite application shell | P0 | Done | [Health status UI and frontend tooling](#f-004--reactvite-application-shell); REQ-012, NFR-002, NFR-003, NFR-004, NFR-007 |
 | F-005 | CSV upload and target selection | P0 | Done | [F-005 acceptance criteria](requirements.md#f-005-acceptance-criteria), REQ-001–003 |
-| F-006 | Configure preprocessing and candidate models | P0 | Planned | REQ-004–006; selectable valid options and parameters |
-| F-007 | Train and compare models in the browser | P0 | Planned | REQ-007–010, 012–013; metrics, stable IDs, visible failures, table and chart |
+| F-006 | Configure and validate experiment drafts | P0 | Done | [F-006 acceptance criteria](requirements.md#f-006-configuration-acceptance-criteria), including F-023 and F-027 |
+| F-007 | Train and compare models in the browser | P0 | Planned | [F-007 lifecycle criteria](requirements.md#f-007-execution-and-lifecycle-acceptance-criteria), REQ-006–010, 012–013 |
 | F-008 | Download any trained pipeline | P0 | Planned | REQ-011, 013; selected pipeline round-trip prediction and safe artifact handling |
 | F-009 | Portfolio polish and demonstration | P0 | Planned | NFR-004, 007; UI polish, README, demo dataset, screenshots, verified walkthrough |
 | F-010 | Continuous integration and packaging | P0 | In progress | NFR-003, NFR-007, NFR-008; GitHub Actions for test and type checks, reproducible Docker packaging later |
@@ -62,6 +62,11 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 
 - **Contract.** `POST /api/datasets` validates one UTF-8 CSV upload, retains a bounded dataset by UUID and returns its metadata and preview. The UI offers the uploaded columns and explicit classification/regression choices. Later experiment configuration owns training-time validation. See [F-005 requirements](requirements.md#f-005-acceptance-criteria) and [ADR-011](decisions.md#adr-011--local-csv-upload-and-dataset-lifetime-f-005).
 - **Verification.** The full local checks passed with 145 pytest cases, 11 Vitest cases, strict mypy and the production build. A real Chrome session through Vite and FastAPI verified the [synthetic demo CSV](../examples/demo-orders.csv), preview, both task selections, error handling and selection reset on replacement.
+
+### F-006 — Configure and validate experiment drafts
+
+- **Completion evidence.** The 247-case pytest suite, 35 Vitest cases, full strict mypy over 55 Python files, dependency checks and Vite production build passed. See [F-006 contracts and limits](architecture.md#api-boundaries) and [implementation status](project_status.md).
+- **Handoff.** F-007 owns actual execution, settings for the holdout, combination counts, lifecycle, immutable snapshots, result storage and completed-experiment deletion.
 
 ### F-010 — Python CI on pushes and pull requests
 
@@ -102,11 +107,10 @@ The original GridSearch item is covered by F-013.
 
 ### F-023 — Searchable, compact column selection
 
-- Status: Proposed
+- Status: Done under F-006
 - Priority: TBD
 - Rationale: A wide CSV makes the target column hard to find in a long list. The selector should leave room for the dataset controls and preview.
-- Proposed acceptance criteria: Search target columns by name, show a clear empty result, and select a match with the keyboard or pointer. Keep the results in a height-limited, scrollable area on small and large screens. Keep the selected column visible when the search closes.
-- F-025 delivers column filtering and selection with a native picker inside experiment Data tabs.
+- Acceptance criteria (REQ-002, REQ-017, NFR-004): A single combobox filters case-insensitively while preserving exact selected names, keeps selection on Escape or empty results, and supports keyboard, mouse and touch for up to 100 columns. Share the control across Uploaded Data and the experiment Data tab.
 
 ### F-024 — Switch between uploaded CSV datasets
 
@@ -124,6 +128,93 @@ The original GridSearch item is covered by F-013.
 - Rationale: Establish a responsive workspace that can support independent experiments and shared uploaded datasets.
 - Acceptance criteria: See [workspace acceptance criteria](requirements.md#f-025-workspace-acceptance-criteria) for dataset inventory, draft management and navigation. Related requirements are REQ-001–003, REQ-017–018, NFR-002–005 and NFR-008.
 - Completion evidence: 150 pytest cases, 25 Vitest cases, strict mypy, dependency checks and the production build passed locally. Chrome verified the integrated workflow, responsive layouts and keyboard navigation. See [frontend design](frontend_design.md) and [project status](project_status.md).
+
+### F-026 — Export complete experiment report
+
+- Status: Proposed
+- Priority: P1, after the functional MVP
+- Rationale: Share a readable, reproducible account of an experiment.
+- Proposed acceptance criteria: Export the immutable execution snapshot with name, timestamp, dataset metadata and feature schema, target, task, preprocessing and model settings, split and seed, results and comparison, safe candidate failures, relevant visualizations, and runtime and library versions. Exclude raw dataset contents by default.
+- Dependencies and open decisions: F-007 execution snapshots and results. Choose a format later from options such as PDF, HTML and structured JSON.
+
+### F-027 — Dataset default target
+
+- Status: Done under F-006
+- Priority: P0
+- Rationale: Initialize targets for new drafts sharing an upload while preserving experiment independence.
+- Acceptance criteria (REQ-002, REQ-017–018): Only explicit management updates or clears the server-owned default. Drafts copy it when selecting a dataset or requesting the current default. Later default changes leave existing drafts alone. Duplicates copy the source draft's actual target.
+
+## Follow-up from the experiment configuration review
+
+### F-028 — Keep experiment names distinct
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: Renaming can give drafts the same visible name. Duplicating Experiment 1 twice also produces two copies with the same name, making them hard to distinguish.
+- Proposed acceptance criteria: Reject conflicting rename attempts with an inline explanation and preserve the original name. Generate an available name automatically for every duplicate, including repeated copies and names at the length limit. Decide whether case variants count as a conflict. Related to REQ-018 and F-007 Duplicate & Edit.
+
+### F-029 — Show configuration errors after a relevant selection
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: Untouched drafts can present missing-selection errors on load. This makes a normal starting state feel like a failure.
+- Proposed acceptance criteria: Start with neutral guidance. Reveal selection-related validation errors after the relevant user selection or edit, and associate them with the affected controls. Define how clearing a selection and opening an existing draft affect message visibility. Keep an incomplete draft ineligible for execution. Related to REQ-007 and NFR-004.
+
+### F-030 — Center the default target edit action
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: In Uploaded Data, the edit action is not centered under its default target value.
+- Proposed acceptance criteria: Center **Edit default target** directly beneath the displayed default in the same column. Verify alignment with short and long column names and at narrow widths. Follow-up to F-027.
+
+### F-031 — Show feedback for manual inventory refresh
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: Clicking **Refresh inventory** provides no clear acknowledgement, particularly when the dataset list is unchanged.
+- Proposed acceptance criteria: Acknowledge the manual refresh immediately, show progress while pending, and display an accessible success or error message when it finishes. A successful response with no inventory changes still receives confirmation. Related to REQ-017 and NFR-004.
+
+### F-032 — Evaluate neural network support
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: The current catalog offers no neural network estimator.
+- Proposed acceptance criteria: Agree which tabular classification and regression estimators to support and which parameters to expose. Add approved estimators through the trusted catalog with bounded defaults, documented preprocessing needs and verified training behavior. Related to REQ-005. Library choice and timing remain open.
+
+### F-033 — Review the optimizer iteration limit
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: The LogisticRegression catalog caps `max_iter` at 2,000. Some runs may need more iterations to converge.
+- Proposed acceptance criteria: Assess representative convergence and runtime, agree a higher finite cap if justified, and keep the catalog, backend validation and UI consistent. Document the runtime trade-off and test the accepted limit and rejection above it. Related to REQ-005 and F-007 execution limits.
+
+### F-034 — Exclude feature columns from training
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: The engine currently removes the selected target from X. Other columns, including identifiers, can enter the feature matrix under the current selection rules.
+- Proposed acceptance criteria: Let users explicitly exclude columns in the Data tab and distinguish them from X and y. Store exclusions per experiment, copy them when duplicating, and define what happens on dataset replacement. Validate the remaining feature set, keep excluded columns out of preprocessing and training, and record the actual selection in the F-007 execution snapshot. Related to REQ-002 and REQ-006.
+
+### F-035 — Show descriptive column statistics in the Data tab
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: Users need column-level information to understand features and choose preprocessing.
+- Proposed acceptance criteria: Show a column summary on `/experiments/:id/data`, including mean and standard deviation for numerical columns. Define handling of missing values and the sample or population convention, and label whether a summary uses the full dataset. Keep descriptive summaries separate from fitted preprocessing statistics. Related to NFR-004.
+
+### F-036 — Refine workspace visual hierarchy and spacing
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: The workspace feels visually unfinished. Inconsistent spacing and low prominence of important elements make core actions harder to find.
+- Proposed acceptance criteria: Review the main workflows, then apply consistent spacing and a clear hierarchy for primary actions, selections, validation and status. Verify the revised layouts on narrow and wide screens with keyboard focus and zoom. Related to F-009 and NFR-004.
+
+### F-037 — Use a recognizable sidebar toggle
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: The desktop collapse chevron resembles a browser back arrow.
+- Proposed acceptance criteria: Use an icon or visible label that communicates sidebar expand and collapse in both states. Keep an accessible name, expanded state and keyboard operation. Related to F-025 and NFR-004.
 
 ## New entry template
 

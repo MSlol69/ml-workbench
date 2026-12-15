@@ -28,16 +28,16 @@ class Dataset:
         self.columns = self.data.columns.tolist()
         self.y_label: str | None = None
 
-    def set_y_label(self, y_label: str)->None:
-        """Select an existing column as the prediction target.
+    def set_y_label(self, y_label: str | None) -> None:
+        """Select or clear the dataset's default target.
 
         Args:
-            y_label: Name of the target column.
+            y_label: Exact name of an existing column, or None to clear the default.
 
         Raises:
             ValueError: The column name is absent from the dataset.
         """
-        if y_label not in self.columns:
+        if y_label is not None and y_label not in self.columns:
             raise ValueError(f"Column '{y_label}' does not exist")
         self.y_label = y_label
 

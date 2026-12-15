@@ -23,7 +23,7 @@ export default function HelpPage() {
           <li>Upload a CSV in <Link to="/datasets">Uploaded Data</Link>.</li>
           <li>Open <Link to="/experiments">All Experiments</Link> and create a draft.</li>
           <li>On the Data tab, choose the dataset, target column and task type.</li>
-          <li>Planned stages include preprocessing, model configuration, training, result comparison and pipeline download.</li>
+          <li>Add model candidates and optional preprocessing configurations. Review the validation messages in the affected tabs.</li>
         </ol>
       </section>
       <section id="csv" className="panel help-section">
@@ -40,7 +40,7 @@ export default function HelpPage() {
       </section>
       <section id="training-results" className="panel help-section">
         <h2>Training and results</h2>
-        <p>Preprocessing prepares inputs for a model. Hyperparameters control how an estimator learns. The planned model catalog will describe the supported settings.</p>
+        <p>The catalog describes each preprocessing step and model parameter. A draft can be validated now. Training, comparisons and downloads are planned.</p>
         <p>Fit preprocessing and models on training data. Use a held-out test set to compare candidates and reduce data leakage. Classification reports measures such as accuracy and F1, while regression reports prediction error.</p>
         <p>Once export is available, load a serialized pipeline only from a source you trust. Deserializing a pickle or joblib artifact can execute code.</p>
       </section>

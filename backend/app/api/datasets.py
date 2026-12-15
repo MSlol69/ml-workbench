@@ -16,6 +16,7 @@ from ..schemas.dataset import (
     DatasetMetadata,
     DatasetResponse,
     DatasetStorageUsage,
+    DatasetTargetUpdate,
     DatasetUploadLimits,
 )
 from ..services.dataset_upload import (
@@ -86,6 +87,33 @@ async def get_dataset(dataset_id: UUID, response: Response) -> DatasetResponse:
         raise HTTPException(404, MISSING_DATASET_DETAIL, headers={"Cache-Control": "no-store"})
     response.headers["Cache-Control"] = "no-store"
     return DatasetResponse.model_validate(entry, from_attributes=True)
+
+
+@router.patch("/datasets/{dataset_id}/target", responses={404: {"description": "Dataset unavailable"}})
+async def update_dataset_target(
+    dataset_id: UUID, update: DatasetTargetUpdate, response: Response,
+) -> DatasetMetadata:
+    """Set or clear a resident dataset's optional default target.
+
+    Args:
+        dataset_id: UUID returned when the dataset was uploaded.
+        update: Exact target label or explicit null to clear the default.
+        response: Outgoing response used to disable browser caching.
+
+    Returns:
+        Updated dataset metadata without its preview.
+
+    Raises:
+        HTTPException: The dataset or column is unavailable.
+    """
+    try:
+        entry = store.set_default_target(dataset_id, update.target)
+    except ValueError:
+        raise HTTPException(422, "Select an existing dataset column as the default target.") from None
+    if entry is None:
+        raise HTTPException(404, MISSING_DATASET_DETAIL)
+    response.headers["Cache-Control"] = "no-store"
+    return DatasetMetadata.model_validate(entry, from_attributes=True)
 
 
 @router.delete(

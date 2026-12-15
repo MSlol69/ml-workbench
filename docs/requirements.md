@@ -46,8 +46,21 @@ These describe the first upload slice. F-025 supersedes its single-dataset brows
 
 - Manage uploaded CSVs on a dedicated page. Use server-provided inventory and limits, and distinguish uploaded file bytes from estimated DataFrame memory. Deleting a referenced dataset requires confirmation that names the affected drafts. Deleted or missing references can be replaced inside the draft.
 - Open each draft through named URLs for data, preprocessing, models, training and results. Root opens Uploaded Data. Browser history and unknown URLs or IDs behave predictably. Draft duplication copies editable selections with a fresh ID. Show only implemented statuses and actions.
-- Choose any resident dataset in a draft. Choose a searchable target and an explicit task type privately within that draft, even when other drafts use the same CSV. A changed dataset resets its target. Display an independent, bounded preview and the feature count when a target is selected.
+- Choose any resident dataset in a draft. Choose a searchable target and an explicit task type privately within that draft, even when other drafts use the same CSV. F-006/F-027 specify the target value on dataset replacement. Display an independent, bounded preview and the feature count when a target is selected.
 - Keep navigation and actions usable with keyboard input and touch, in narrow layouts and at increased zoom. Keep wide previews inside horizontally scrollable containers.
+
+### F-006 configuration acceptance criteria
+
+- **REQ-002, REQ-017–018 (F-023, F-027).** Provide a reusable searchable combobox for exact column names in Uploaded Data and experiment Data. Filter immediately and case-insensitively, support keyboard and pointer input, and keep the committed selection while searching. Dataset defaults start unset and can be set or cleared through the backend. A draft copies the current default on dataset selection or an explicit restore action; changing or clearing the default leaves existing drafts intact. Duplicate copies the actual draft target.
+- **REQ-002–003.** Validate an explicit target and task against the entire parsed dataset. Keep incompatible targets selectable with actionable errors. Label and highlight the target header and cells, count the remaining features and preserve source values and column order.
+- **REQ-004–005, REQ-018.** Generate candidate controls from the trusted catalog. Edit, name and remove independently identified preprocessing and model candidates, including repeated estimators with different settings. Keep settings during dataset, task and route changes. Mark incompatible existing models and filter additions by task. Deep-copy the editable configuration into duplicates with fresh identities.
+- **REQ-007, NFR-002–006.** Validate drafts without fitting or storing them. Route structured errors and warnings to sections and candidate fields. Warnings allow future execution; missing, stale, pending and unavailable validation or blocking errors prevent readiness. Debounce edits and ignore obsolete responses. Preserve drafts whose datasets were deleted and let users choose a replacement.
+
+### F-007 execution and lifecycle acceptance criteria
+
+- **REQ-006–010, REQ-012–013.** Validate again on submission. Expose candidate combination counts, split fraction, seed, execution status, results and safe structured failures. A run with any successful candidate is completed. A run where all candidates fail returns to an editable, retryable state.
+- **REQ-013.** Store an immutable execution snapshot with dataset identity and metadata, feature schema, explicit target and task, preprocessing, actual estimator parameters, holdout settings, timestamp and relevant runtime versions. Bind results and artifacts to their execution. Lock training-relevant settings during running and after completion. Allow renaming and a Duplicate & Edit action that creates a draft without results or artifacts.
+- **REQ-013, REQ-017–018.** Confirm explicit dataset deletion with the names of affected completed experiments and the loss of their results and artifacts. The backend owns the cascade. Protect in-flight runs from concurrent deletion, preserve records after failed or cancelled deletion, and handle unexpected dataset disappearance explicitly. Keep affected drafts editable and identifiable.
 
 ## Non-functional requirements
 

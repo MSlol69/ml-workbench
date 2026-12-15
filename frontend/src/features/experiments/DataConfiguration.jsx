@@ -1,22 +1,29 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
 
 import { getDataset } from '../../api/datasets';
+import ColumnSelector from '../../components/ColumnSelector';
 import { formatBytes, formatTimestamp } from '../datasets/format';
 import { useWorkspace } from '../../state/WorkspaceContext';
+import { ConfigurationIssues } from './ConfigurationFeedback';
 import DatasetPreview from './DatasetPreview';
 
 /** Bind the shared inventory to the editable dataset and task of one experiment. */
-export default function DataConfiguration({ experiment }) {
+export default function DataConfiguration({ experiment, issues }) {
   const { inventory, inventoryError, inventoryLoading, updateExperiment } = useWorkspace();
   const datasets = inventory?.datasets ?? [];
   const selected = datasets.find((dataset) => dataset.dataset_id === experiment.datasetId);
   const missing = Boolean(experiment.datasetId && inventory && !selected);
+  const issueId = useId();
+  const taskIssues = issues.filter((issue) => issue.field === 'task');
+  const targetIssues = issues.filter((issue) => issue.field === 'target');
 
   function selectDataset(id) {
     const entry = datasets.find((dataset) => dataset.dataset_id === id);
-    // Targets are column names scoped to a dataset. The explicit task choice is independent.
-    updateExperiment(experiment.id, { datasetId: id, datasetName: entry?.filename ?? '', target: '' });
+    // Copy the current default once. Future inventory changes leave the draft's target intact.
+    updateExperiment(experiment.id, {
+      datasetId: id, datasetName: entry?.filename ?? '', target: entry?.default_target ?? '',
+    });
   }
 
   return (
@@ -41,19 +48,24 @@ export default function DataConfiguration({ experiment }) {
           </label>
           <label className="field">
             Task type
-            <select value={experiment.task} onChange={(event) => updateExperiment(experiment.id, { task: event.target.value })}>
+            <select value={experiment.task} aria-invalid={taskIssues.some((issue) => issue.severity === 'error') || undefined}
+              aria-describedby={taskIssues.length ? `${issueId}-task` : undefined}
+              onChange={(event) => updateExperiment(experiment.id, { task: event.target.value })}>
               <option value="">Select a task</option>
               <option value="classification">Classification</option>
               <option value="regression">Regression</option>
             </select>
           </label>
         </div>
+        <ConfigurationIssues id={`${issueId}-task`} issues={taskIssues} />
+        <ConfigurationIssues issues={issues.filter((issue) => issue.field !== 'task' && (issue.field !== 'target' || !selected))} />
         {inventoryError && <p className="notice notice-error" role="alert">{inventoryError}</p>}
         {missing && <MissingDataset />}
         {!selected && !missing && inventory && <p className="muted">Choose an existing dataset or <Link to="/datasets">upload a CSV</Link>.</p>}
       </section>
       {selected && (
-        <DatasetDetails key={selected.dataset_id} id={selected.dataset_id} experiment={experiment} />
+        <DatasetDetails key={selected.dataset_id} id={selected.dataset_id}
+          defaultTarget={selected.default_target} experiment={experiment} issues={targetIssues} />
       )}
     </>
   );
@@ -65,12 +77,12 @@ function MissingDataset() {
 }
 
 /** Fetch preview lazily and abort requests when switching datasets, drafts or tabs. */
-function DatasetDetails({ id, experiment }) {
+function DatasetDetails({ id, defaultTarget, experiment, issues }) {
   const { updateExperiment, refreshInventory } = useWorkspace();
   const [dataset, setDataset] = useState(null);
   const [error, setError] = useState(null);
-  const [query, setQuery] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const targetIssueId = useId();
   useEffect(() => {
     const controller = new AbortController();
     getDataset(id, controller.signal).then(
@@ -98,32 +110,28 @@ function DatasetDetails({ id, experiment }) {
   }
   if (!dataset) return <p role="status">Loading dataset preview…</p>;
 
-  const matching = dataset.columns.filter((name) => name.toLowerCase().includes(query.trim().toLowerCase()));
   const target = dataset.columns.includes(experiment.target) ? experiment.target : '';
-  // Keep the selected option present while filtering, so the control remains a reliable summary.
-  const choices = target && !matching.includes(target) ? [target, ...matching] : matching;
+  const setTarget = (value) => updateExperiment(experiment.id, { target: value });
   return (
     <>
       <section className="panel" aria-labelledby="target-heading">
         <h2 id="target-heading">Prediction target</h2>
-        <div className="form-grid">
-          <label className="field">Search columns
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-          </label>
-          <label className="field">Target column
-            <select value={target} onChange={(event) => updateExperiment(experiment.id, { target: event.target.value })}>
-              <option value="">Select a column</option>
-              {choices.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </label>
-        </div>
-        {matching.length === 0 && <p role="status">No matching columns.</p>}
-        {target && <p className="muted">{dataset.column_count - 1} {dataset.column_count === 2 ? 'feature' : 'features'}</p>}
+        <ColumnSelector label="Target column" columns={dataset.columns} value={target} onSelect={setTarget}
+          invalid={issues.some((issue) => issue.severity === 'error')} descriptionId={issues.length ? targetIssueId : undefined} />
+        <ConfigurationIssues id={targetIssueId} issues={issues} />
+        {(target || defaultTarget) && (
+          <div className="page-actions">
+            {target && <button className="button button-quiet" onClick={() => setTarget('')}>Clear target</button>}
+            {defaultTarget && defaultTarget !== target && (
+              <button className="button" onClick={() => setTarget(defaultTarget)}>Use dataset default</button>
+            )}
+          </div>
+        )}
       </section>
       <section className="panel preview-panel" aria-labelledby="preview-heading">
         <h2 id="preview-heading">Dataset preview</h2>
         <p className="muted">{dataset.row_count.toLocaleString()} rows · {dataset.column_count} columns · {formatBytes(dataset.original_size_bytes)} CSV</p>
-        <DatasetPreview dataset={dataset} />
+        <DatasetPreview dataset={dataset} target={target} />
       </section>
     </>
   );

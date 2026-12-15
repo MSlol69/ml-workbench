@@ -3,7 +3,9 @@
 from datetime import datetime
 from uuid import UUID
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
+
+from ..services.dataset_upload import MAX_HEADER_CHARS
 
 
 class DatasetMetadata(BaseModel):
@@ -17,6 +19,7 @@ class DatasetMetadata(BaseModel):
         original_size_bytes: Number of bytes in the received CSV.
         uploaded_at: UTC timestamp when the backend accepted the upload.
         estimated_memory_bytes: Estimated retained DataFrame size.
+        default_target: Exact name of the current optional default target.
     """
 
     dataset_id: UUID
@@ -26,6 +29,18 @@ class DatasetMetadata(BaseModel):
     original_size_bytes: int
     uploaded_at: datetime
     estimated_memory_bytes: int
+    default_target: str | None
+
+
+class DatasetTargetUpdate(BaseModel):
+    """Set a default to an exact source label or deliberately clear it with null.
+
+    Attributes:
+        target: Optional target value. The field itself is required.
+    """
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    target: str | None = Field(max_length=MAX_HEADER_CHARS)
 
 
 class DatasetResponse(DatasetMetadata):

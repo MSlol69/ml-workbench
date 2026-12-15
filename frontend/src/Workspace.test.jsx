@@ -12,6 +12,7 @@ const first = {
   original_size_bytes: 420,
   estimated_memory_bytes: 720,
   uploaded_at: '2026-12-14T10:00:00Z',
+  default_target: null,
   columns: ['quantity', 'region', 'returned'],
   preview: Array.from({ length: 10 }, (_, index) => [
     String(index + 1), index === 0 ? '<b>Berlin</b>' : null, 'no',
@@ -28,7 +29,7 @@ const second = {
 };
 
 /** Expose a mutable inventory through the same HTTP contracts that the browser uses. */
-function setup({ path = '/', initial = [], respondToUpload } = {}) {
+function setup({ path = '/', initial = [], respondToUpload, respondToTarget } = {}) {
   let datasets = [...initial];
   const fetchMock = vi.fn(async (url, options) => {
     if (url === '/api/health') return Response.json({ status: 'ok' });
@@ -41,7 +42,7 @@ function setup({ path = '/', initial = [], respondToUpload } = {}) {
     }
     if (url === '/api/datasets') {
       return Response.json({
-        datasets,
+        datasets: datasets.map(({ columns, preview, ...metadata }) => metadata),
         storage: {
           dataset_count: datasets.length, max_datasets: 4,
           estimated_memory_bytes: datasets.reduce((total, item) => total + item.estimated_memory_bytes, 0),
@@ -50,9 +51,21 @@ function setup({ path = '/', initial = [], respondToUpload } = {}) {
         limits: { max_file_bytes: 10 * 1024 * 1024, max_rows: 100000, max_columns: 100, max_cells: 1000000 },
       });
     }
-    const id = url.split('/').at(-1);
+    if (url === '/api/options') return Response.json({ models: [], preprocessing: [], limits: { models: 8, preprocessing: 8 } });
+    if (url === '/api/experiments/validate') return Response.json({ ready: false, issues: [] });
+    const parts = url.split('/');
+    const id = options?.method === 'PATCH' ? parts.at(-2) : parts.at(-1);
     const dataset = datasets.find((item) => item.dataset_id === id);
     if (!dataset) return Response.json({ detail: 'Dataset is unavailable.' }, { status: 404 });
+    if (options?.method === 'PATCH') {
+      const { target } = JSON.parse(options.body);
+      const response = await respondToTarget?.();
+      if (response && !response.ok) return response;
+      const updated = { ...dataset, default_target: target };
+      datasets = datasets.map((item) => item === dataset ? updated : item);
+      const { columns, preview, ...metadata } = updated;
+      return Response.json(metadata);
+    }
     if (options?.method === 'DELETE') {
       datasets = datasets.filter((item) => item.dataset_id !== id);
       return new Response(null, { status: 204 });
@@ -81,9 +94,15 @@ async function createDraft(name) {
 /** Configure a draft after the detail request has returned its available columns. */
 async function chooseData(dataset, target, task) {
   fireEvent.change(await screen.findByLabelText('Dataset'), { target: { value: dataset.dataset_id } });
-  const select = await screen.findByLabelText('Target column');
-  fireEvent.change(select, { target: { value: target } });
+  chooseColumn(await screen.findByRole('combobox', { name: 'Target column' }), target);
   fireEvent.change(screen.getByLabelText('Task type'), { target: { value: task } });
+}
+
+/** Use the rendered option so tests never treat a typed query as a committed target. */
+function chooseColumn(input, column) {
+  fireEvent.change(input, { target: { value: column.toUpperCase() } });
+  const option = screen.getAllByRole('option').find((entry) => entry.textContent === column);
+  fireEvent.click(option);
 }
 
 beforeEach(() => {
@@ -133,6 +152,9 @@ test('F-025 / REQ-018 keeps two drafts on the same CSV independent across pages 
   expect(within(preview).getByText('<b>Berlin</b>').tagName).toBe('TD');
   expect(within(preview).getAllByText('—')).toHaveLength(9);
   expect(screen.getByText('2 features')).toBeTruthy();
+  expect(within(preview).getByRole('columnheader', { name: 'quantity Target (y)' })).toBeTruthy();
+  expect(within(preview).getByText('1').getAttribute('data-column-role')).toBe('target');
+  expect(screen.getByText('Features (X)')).toBeTruthy();
 
   await createDraft('Experiment 2');
   await chooseData(first, 'returned', 'regression');
@@ -144,11 +166,107 @@ test('F-025 / REQ-018 keeps two drafts on the same CSV independent across pages 
   fireEvent.click(screen.getByRole('link', { name: /Experiment 1/ }));
   expect((await screen.findByLabelText('Target column')).value).toBe('quantity');
   expect(screen.getByLabelText('Task type').value).toBe('classification');
-  fireEvent.change(screen.getByLabelText('Search columns'), { target: { value: 'absent' } });
+  const targetColumn = screen.getByRole('combobox', { name: 'Target column' });
+  fireEvent.change(targetColumn, { target: { value: 'absent' } });
   expect(screen.getByText('No matching columns.')).toBeTruthy();
+  expect(screen.getByText('Selected: quantity')).toBeTruthy();
+  fireEvent.keyDown(targetColumn, { key: 'Escape' });
+  expect(targetColumn.value).toBe('quantity');
   fireEvent.change(screen.getByLabelText('Dataset'), { target: { value: second.dataset_id } });
   expect((await screen.findByLabelText('Target column')).value).toBe('');
   expect(screen.getByLabelText('Task type').value).toBe('classification');
+  expect(screen.queryByText('Features (X)')).toBeNull();
+});
+
+test('F-023 / REQ-002 searches up to 100 columns and commits exact labels with keyboard', async () => {
+  const padded = '  Cost / (USD)  ';
+  const columns = [...Array.from({ length: 99 }, (_, index) => `feature ${index}`), padded];
+  const wide = { ...first, column_count: 100, columns, preview: first.preview.map(() => columns.map(() => '1')) };
+  setup({ initial: [wide] });
+  await createDraft('Experiment 1');
+  fireEvent.change(await screen.findByLabelText('Dataset'), { target: { value: wide.dataset_id } });
+  const input = await screen.findByRole('combobox', { name: 'Target column' });
+  input.focus();
+  fireEvent.change(input, { target: { value: 'COST /' } });
+  expect(screen.getByRole('listbox').children).toHaveLength(1);
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('listbox').firstElementChild.id);
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(input.value).toBe(padded);
+  expect(document.activeElement).toBe(input);
+  expect(screen.getByText('99 features')).toBeTruthy();
+
+  fireEvent.click(input);
+  fireEvent.keyDown(input, { key: 'ArrowUp' });
+  expect(input.getAttribute('aria-activedescendant')).toBe(screen.getByRole('listbox').lastElementChild.id);
+  fireEvent.change(input, { target: { value: 'feature 1' } });
+  fireEvent.blur(input);
+  expect(input.value).toBe(padded);
+  expect(input.getAttribute('aria-expanded')).toBe('false');
+});
+
+test('F-027 / REQ-017 and REQ-018 copies current defaults without rewriting existing drafts', async () => {
+  const { fetchMock } = setup({ initial: [{ ...first, default_target: 'quantity' }, { ...second, default_target: 'revenue' }] });
+  await screen.findByRole('row', { name: /orders.csv/ });
+  expect(fetchMock.mock.calls.some(([url]) => url === `/api/datasets/${first.dataset_id}`)).toBe(false);
+  await createDraft('Experiment 1');
+  fireEvent.change(await screen.findByLabelText('Dataset'), { target: { value: first.dataset_id } });
+  const original = await screen.findByRole('combobox', { name: 'Target column' });
+  expect(original.value).toBe('quantity');
+  chooseColumn(original, 'region');
+
+  fireEvent.click(screen.getByRole('link', { name: /Uploaded Data/ }));
+  const row = await screen.findByRole('row', { name: /orders.csv/ });
+  fireEvent.click(within(row).getByRole('button', { name: 'Edit default target' }));
+  const dialog = screen.getByRole('dialog', { name: 'Edit default target' });
+  chooseColumn(await within(dialog).findByRole('combobox', { name: 'Default target' }), 'returned');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save default' }));
+  expect(await screen.findByText('Default target saved for orders.csv.')).toBeTruthy();
+  const [, request] = fetchMock.mock.calls.find(([, options]) => options?.method === 'PATCH');
+  expect(JSON.parse(request.body)).toEqual({ target: 'returned' });
+
+  fireEvent.click(screen.getByRole('link', { name: /Experiment 1/ }));
+  expect((await screen.findByRole('combobox', { name: 'Target column' })).value).toBe('region');
+  fireEvent.click(screen.getByRole('button', { name: 'Use dataset default' }));
+  expect(screen.getByRole('combobox', { name: 'Target column' }).value).toBe('returned');
+  fireEvent.click(screen.getByRole('button', { name: 'Clear target' }));
+  expect(screen.getByRole('combobox', { name: 'Target column' }).value).toBe('');
+  fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
+  await screen.findByRole('heading', { name: 'Experiment 1 copy' });
+  expect((await screen.findByRole('combobox', { name: 'Target column' })).value).toBe('');
+  fireEvent.change(screen.getByLabelText('Dataset'), { target: { value: second.dataset_id } });
+  expect((await screen.findByRole('combobox', { name: 'Target column' })).value).toBe('revenue');
+
+  fireEvent.click(screen.getByRole('link', { name: /Uploaded Data/ }));
+  const secondRow = await screen.findByRole('row', { name: /sales.csv/ });
+  fireEvent.click(within(secondRow).getByRole('button', { name: 'Edit default target' }));
+  const clearDialog = screen.getByRole('dialog', { name: 'Edit default target' });
+  fireEvent.click(await within(clearDialog).findByRole('button', { name: 'Clear default' }));
+  fireEvent.click(within(clearDialog).getByRole('button', { name: 'Save default' }));
+  expect(await screen.findByText('Default target cleared for sales.csv.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('link', { name: /Experiment 1 copy/ }));
+  expect((await screen.findByRole('combobox', { name: 'Target column' })).value).toBe('revenue');
+});
+
+test('F-027 / REQ-017 reports failed default updates and supports saving a null default', async () => {
+  const firstUpdate = Promise.withResolvers();
+  const respondToTarget = vi.fn().mockReturnValueOnce(firstUpdate.promise);
+  const { fetchMock } = setup({ initial: [{ ...first, default_target: 'quantity' }], respondToTarget });
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit default target' }));
+  const dialog = screen.getByRole('dialog', { name: 'Edit default target' });
+  const input = await within(dialog).findByRole('combobox', { name: 'Default target' });
+  expect(input.value).toBe('quantity');
+  chooseColumn(input, 'returned');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save default' }));
+  expect(within(dialog).getByText('Saving default target…')).toBeTruthy();
+  firstUpdate.resolve(Response.json({ detail: 'This column is unavailable.' }, { status: 422 }));
+  expect(await within(dialog).findByRole('alert')).toHaveProperty('textContent', 'This column is unavailable.');
+  expect(within(screen.getByRole('row', { name: /orders.csv/ })).getByText('quantity')).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Clear default' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save default' }));
+  expect(await screen.findByText('Default target cleared for orders.csv.')).toBeTruthy();
+  const [, lastRequest] = fetchMock.mock.calls.filter(([, options]) => options?.method === 'PATCH').at(-1);
+  expect(JSON.parse(lastRequest.body)).toEqual({ target: null });
 });
 
 test('F-025 / REQ-018 renames, duplicates and deletes drafts using stable identities', async () => {

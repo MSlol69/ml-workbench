@@ -61,3 +61,11 @@ Keep the CSV validation and storage limits of ADR-011. Replace its FIFO policy w
 For classification, use scikit-learn's proportional stratified shuffle split and verify that both partitions contain all classes. A singleton class, an undersized partition or rounding away a rare class produces a dataset-level error with guidance to change the fraction or add samples. This avoids evaluating a classifier on a holdout that omits an entire class. The engine uses one split, so it can reject an allocation even when a different allocation could include every class. Regression uses a seeded shuffled split without stratification.
 
 The owner approved preserving finite MAE and RMSE alongside `None` for undefined R². Constant targets and one-row holdouts do not define R². Finite negative R² scores remain valid, and unavailable scores sort last. Code consuming metrics must handle `float | None`. The catalog and structured run contracts remain in F-006/F-007.
+
+## ADR-014 — Configuration ownership and preflight (Accepted, F-006)
+
+The backend owns the dataset default target. A draft copies the current default at dataset selection or on explicit request, and keeps independent target, task and candidate settings in browser memory. A duplicate copies editable values with fresh identities and validates separately. The backend owns the catalog and its trusted factories, validates configuration against the resident data, and returns structured issues without fitting or persisting. Warnings indicate uncertainty or ineffective options; errors block readiness.
+
+## ADR-015 — Immutable execution lifecycle (Accepted for F-007)
+
+The backend captures an immutable execution snapshot and locks training settings while running and after any successful candidate. Keep partial failures visible. Failed runs with no successes can be edited and retried. Duplicate & Edit starts a new draft with no results. Explicit dataset deletion confirms affected completed experiments and deletes them and associated results and artifacts through backend lifecycle handling. Preserve drafts, protect running executions, and handle failed deletion and unexpected disappearance explicitly.
