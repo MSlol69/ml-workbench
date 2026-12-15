@@ -15,7 +15,7 @@ from backend.ml_engine.experiments.experiment_result import ExperimentResult
 # Fixtures and helpers
 # --------------------------------------------------
 
-def make_result(model_name: str, preprocessing_name: str, metrics: dict[str, float]) -> ExperimentResult:
+def make_result(model_name: str, preprocessing_name: str, metrics: dict[str, float | None]) -> ExperimentResult:
     """Build a result with an inspection-only pipeline for comparison tests.
 
     Args:
@@ -334,6 +334,20 @@ def test_r2_score_sort_descending(regression_df: pd.DataFrame) -> None:
 
     assert sorted_df["result_id"].tolist() == [1, 2, 0]
     assert sorted_df["r2_score"].is_monotonic_decreasing
+
+
+def test_req_009_unavailable_r_squared_sorts_after_valid_scores() -> None:
+    """Keep undefined scores separate from valid scores, including negative values."""
+    results = [
+        make_result("Unavailable", "raw", {"r2_score": None}),
+        make_result("Negative", "raw", {"r2_score": -1.0}),
+        make_result("Positive", "raw", {"r2_score": 0.5}),
+    ]
+
+    sorted_df = sort_comparison_dataframe(create_comparison_dataframe(results), "r2_score")
+
+    assert sorted_df["result_id"].tolist() == [2, 1, 0]
+    assert bool(pd.isna(sorted_df.iloc[-1]["r2_score"]))
 
 
 # --------------------------------------------------

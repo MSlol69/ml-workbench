@@ -9,7 +9,7 @@ Reach a credible, demonstrable portfolio MVP quickly so the owner can apply for 
 | Phase | Deliverable | Exit criteria | Backlog |
 | --- | --- | --- | --- |
 | 0 — Baseline | Controlled workflow and reproducible environment | Installable Python dependencies, verified existing pytest baseline, local Git state inspected, documentation reconciled | F-001 |
-| 1 — Engine readiness | Minimal reliable classification/regression workflow | Common holdout, safe preprocessing, metrics and failure handling verified by requirement-based tests | F-002, F-017–020 as applicable |
+| 1 — Engine readiness (complete locally) | Minimal reliable classification/regression workflow | Common holdout, safe preprocessing, metrics, engine failure handling and full strict typing verified | F-002, F-017, F-022 |
 | 2 — Web skeleton (complete locally) | FastAPI and React/Vite connected | Backend starts, frontend starts/builds, health check works, basic tests run | F-003, F-004 |
 | 3 — First vertical slice (complete locally) | CSV upload and selection | Browser uploads demo CSV, shows preview, selects target/task and handles invalid input | F-005 |
 | 3.1 — Workspace foundation (complete locally) | Routed multi-experiment workspace | Manage shared uploads, preserve draft-specific selections and verify keyboard and responsive layouts | F-025 |
@@ -21,7 +21,7 @@ Reach a credible, demonstrable portfolio MVP quickly so the owner can apply for 
 | 9 — ML expansion | Improved evaluation/tuning | Cross-validation and bounded search with no holdout leakage | F-012, F-013 |
 | 10 — Persistence and extras | Saved experiments and further features | Requirements and ownership/lifecycle design agreed first | F-014, approved proposals |
 
-The documented baseline and local web skeleton are in place. Continue engine verification alongside browser features where their requirements overlap. Add tests alongside each feature and extend CI as checks become reproducible.
+The engine and local web workspace are ready for training configuration. F-007 still owns browser execution, structured failures and result identity. Add tests alongside each feature and extend CI as checks become reproducible.
 
 ## MVP acceptance gate
 

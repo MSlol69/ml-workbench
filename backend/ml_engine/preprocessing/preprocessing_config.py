@@ -24,6 +24,16 @@ class PreprocessingConfig:
     missing_categorical_values: Literal[None, "constant", "most_frequent"] = None
     categorical_encoding: Literal[None, "OneHotEncoder", "OrdinalEncoder"] = None
 
+    @property
+    def is_noop(self) -> bool:
+        """Return whether every preprocessing option is disabled."""
+        return all(option is None for option in (
+            self.numerical_scaler,
+            self.missing_numerical_values,
+            self.missing_categorical_values,
+            self.categorical_encoding,
+        ))
+
     def __post_init__(self) -> None:
         """Validate the chosen options against the supported preprocessing strategies.
 

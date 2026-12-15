@@ -1,8 +1,12 @@
 from collections.abc import Callable, Mapping
 from typing import TypeVar
 
-from sklearn.pipeline import Pipeline
+import numpy as np
+import pandas as pd
 from sklearn.compose import ColumnTransformer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import FunctionTransformer
+
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 from .options import NUMERICAL_SCALER, MISSING_NUMERICAL_VALUES, MISSING_CATEGORICAL_VALUES, CATEGORICAL_ENCODING
 
@@ -30,6 +34,33 @@ def create_transformer(
     factory = mapping[option]
     return factory() if factory is not None else None
 
+
+def _normalize_categorical_values(
+    features: pd.DataFrame, *, use_text_categories: bool,
+) -> pd.DataFrame:
+    """Prepare categorical values for scikit-learn imputation and encoding.
+
+    Args:
+        features: Categorical columns selected by the column transformer.
+        use_text_categories: Represent boolean and numeric categories as text
+            alongside the constant text fill value.
+
+    Returns:
+        A new frame with missing markers represented by NumPy NaN.
+    """
+    # Pandas nullable booleans and strings can carry pd.NA, which the
+    # scikit-learn categorical imputer and encoders cannot compare reliably.
+    normalized = features.astype(object).where(features.notna(), np.nan)
+    if use_text_categories:
+        for column, values in normalized.items():
+            # An encoder expects each column to use either numbers or strings.
+            if pd.api.types.infer_dtype(values, skipna=True) in {
+                "boolean", "integer", "floating", "mixed-integer-float", "decimal",
+            }:
+                normalized[column] = values.map(str, na_action="ignore")
+    return normalized
+
+
 def build_pipeline(config: PreprocessingConfig, columns: object) -> ColumnTransformer:
     """Build separate numeric and categorical pipelines for the requested columns.
 
@@ -56,11 +87,20 @@ def build_pipeline(config: PreprocessingConfig, columns: object) -> ColumnTransf
     categorical_encoding = create_transformer(config.categorical_encoding, CATEGORICAL_ENCODING)
     missing_numerical_values = create_transformer(config.missing_numerical_values, MISSING_NUMERICAL_VALUES)
     missing_categorical_values = create_transformer(config.missing_categorical_values, MISSING_CATEGORICAL_VALUES)
+    normalize_categorical = None
+    if missing_categorical_values is not None or categorical_encoding is not None:
+        normalize_categorical = FunctionTransformer(
+            _normalize_categorical_values,
+            kw_args={"use_text_categories": config.missing_categorical_values == "constant"
+                     and categorical_encoding is not None},
+            feature_names_out="one-to-one",
+        )
 
     numerical_pipeline = Pipeline([
         ("imputer", missing_numerical_values),
         ("scaler", numerical_scaler), ])
     categorical_pipeline = Pipeline([
+        ("normalize", normalize_categorical),
         ("imputer", missing_categorical_values),
         ("encoder", categorical_encoding),
     ])

@@ -40,7 +40,7 @@ Export the entire fitted scikit-learn pipeline, potentially using joblib, with s
 
 ## ADR-010 — Validation details (Proposed)
 
-Use explicit task selection, a validated server-side model catalog, a shared holdout and explicit unsupported-input errors. Agree the precise limits, supported model list, missing-target handling, stratification and metric edge cases before implementation. These are engineering refinements to the approved MVP, not claims about existing behavior.
+Use explicit task selection, a validated server-side model catalog, a shared holdout and explicit unsupported-input errors. API limits and the supported catalog remain open. ADR-013 records the implemented engine validation and metric policies.
 
 ## ADR-011 — Local CSV upload and dataset lifetime (F-005)
 
@@ -55,3 +55,9 @@ Capture preview cells during CSV validation so leading zeroes, large integers an
 Use the approved React Router dependency in declarative mode. Keep the responsive shell and React Context above the routes. Drafts remain browser-session state, and each has a stable UUID and independent dataset reference, target and task. Future runs should own immutable execution snapshots and avoid mutating the target property of the shared Python Dataset.
 
 Keep the CSV validation and storage limits of ADR-011. Replace its FIFO policy with explicit deletion and reject uploads over remaining capacity. A server-owned inventory provides usage, limits, original file bytes, estimated DataFrame bytes and UTC timestamps. The frontend can display affected drafts before deletion because draft references are browser-owned. CPU and memory safeguards remain on the API. UUIDs are references in the local workspace.
+
+## ADR-013 — Holdout and metric policy (F-002)
+
+For classification, use scikit-learn's proportional stratified shuffle split and verify that both partitions contain all classes. A singleton class, an undersized partition or rounding away a rare class produces a dataset-level error with guidance to change the fraction or add samples. This avoids evaluating a classifier on a holdout that omits an entire class. The engine uses one split, so it can reject an allocation even when a different allocation could include every class. Regression uses a seeded shuffled split without stratification.
+
+The owner approved preserving finite MAE and RMSE alongside `None` for undefined R². Constant targets and one-row holdouts do not define R². Finite negative R² scores remain valid, and unavailable scores sort last. Code consuming metrics must handle `float | None`. The catalog and structured run contracts remain in F-006/F-007.

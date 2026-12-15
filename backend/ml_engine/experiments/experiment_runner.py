@@ -1,7 +1,5 @@
-from typing import cast
-
 from sklearn.pipeline import Pipeline
-from sklearn.base import clone, is_classifier, is_regressor
+from sklearn.base import clone
 from .experiment import Experiment
 from backend.ml_engine.preprocessing.pipeline_builder import build_pipeline
 from .experiment_result import ExperimentResult
@@ -42,20 +40,7 @@ class ExperimentRunner:
             TypeError: Classifiers and regressors are mixed.
             ValueError: An estimator is neither a classifier nor a regressor.
         """
-        models = self.experiment.models
-        model_type=""
-        for config in models:
-            if is_classifier(config.model):
-                if model_type=="regression":
-                    raise TypeError("Not all models are of the same type")
-                model_type = "classification"
-            elif is_regressor(config.model):
-                if model_type=="classification":
-                    raise TypeError("Not all models are of the same type")
-                model_type = "regression"
-            else:
-                raise ValueError(f"Model {config.model} is neither classifier nor regressor")
-        return model_type
+        return self.experiment.model_task()
 
 
     @staticmethod
@@ -71,11 +56,20 @@ class ExperimentRunner:
         Raises:
             ValueError: At least one feature column has an unsupported dtype.
         """
-        numerical_columns = X_train.select_dtypes(include="number", exclude="timedelta").columns.tolist()
+        numerical_columns = X_train.select_dtypes(
+            include="number", exclude=["timedelta", "complex"]
+        ).columns.tolist()
         categorical_columns = X_train.select_dtypes(include=["object", "category", "string", "bool"]).columns.tolist()
-        unresolved_columns = (set(X_train.columns) - set(numerical_columns + categorical_columns))
-        if unresolved_columns:
-            raise ValueError(f"Not all columns can be resolved: {unresolved_columns}")
+        supported_columns = set(numerical_columns + categorical_columns)
+        unsupported = [
+            f"{column!r} ({dtype})" for column, dtype in X_train.dtypes.items()
+            if column not in supported_columns
+        ]
+        if unsupported:
+            raise ValueError(
+                f"Not all columns can be resolved: {', '.join(unsupported)}. "
+                "Remove these columns or convert them to supported feature types before training."
+            )
         return {"numerical": numerical_columns,
                 "categorical": categorical_columns}
 
@@ -103,9 +97,11 @@ class ExperimentRunner:
         Returns:
             The fitted candidate pipeline and its evaluation metrics.
         """
-        transformer = build_pipeline(preprocessing_config, columns)
-
-
+        transformer = (
+            "passthrough"
+            if preprocessing_config.is_noop
+            else build_pipeline(preprocessing_config, columns)
+        )
         pipeline = Pipeline([
             ("preprocessing", transformer),
             ("model", clone(model_config.model))
@@ -121,7 +117,7 @@ class ExperimentRunner:
                                 metrics=eval_results)
 
 
-    def run_experiment(self)-> list[ExperimentResult]:
+    def run_experiment(self) -> list[ExperimentResult]:
         """Evaluate each configured combination on the same holdout split.
 
         Returns:
@@ -137,11 +133,12 @@ class ExperimentRunner:
             raise ValueError("No models found")
         model_type = self.check_model_type()
 
-        # Scikit-learn keeps the feature frames first and the target series last.
-        split = tuple(self.experiment.split_data())
-        X_train, X_test, y_train, y_test = cast(
-            tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series], split
-        )
+        X_train, X_test, y_train, y_test = self.experiment.split_data()
+        if not (
+            isinstance(X_train, pd.DataFrame) and isinstance(X_test, pd.DataFrame)
+            and isinstance(y_train, pd.Series) and isinstance(y_test, pd.Series)
+        ):
+            raise TypeError("Expected feature frames and target series from the train/test split.")
         preprocessing_configs = self.experiment.preprocessing_configs
 
         # Keep a candidate for each model even when no preprocessing options are selected.
@@ -150,10 +147,17 @@ class ExperimentRunner:
 
         results = []
         columns = self._get_column_types(X_train)
+        if not any(
+            values.notna().any()
+            for features in (X_train, X_test)
+            for _, values in features.items()
+        ):
+            raise ValueError("The dataset has no observed feature values. Provide at least one usable feature.")
         for model in models:
             for preprocessing_config in preprocessing_configs:
                 try:
-                    result = self._run_combination(
+                    results.append(
+                        self._run_combination(
                             model,
                             preprocessing_config,
                             X_train,
@@ -163,15 +167,18 @@ class ExperimentRunner:
                             columns,
                             model_type
                         )
-                    results.append(
-                        result
                     )
-                except Exception:
-                    logger.exception(
+                except Exception as error:
+                    # Keep the failing stack and error type without logging messages containing row values.
+                    safe_error = RuntimeError(type(error).__name__)
+                    logger.error(
                         "Model combination failed: model=%s, preprocessing=%s",
                         model.name,
                         preprocessing_config.name,
+                        exc_info=(RuntimeError, safe_error, error.__traceback__),
                     )
         if not results:
-            raise RuntimeError("No successful combinations found")
+            raise RuntimeError(
+                "No successful combinations found. Check model and preprocessing compatibility with the data."
+            )
         return results

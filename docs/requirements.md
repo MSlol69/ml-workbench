@@ -26,6 +26,14 @@ Deliver a browser-based workbench for supervised classification and regression e
 | REQ-017 | Manage shared datasets | The API lists available datasets, returns metadata, preview and storage usage, and lets the user delete datasets. Uploads exceeding capacity preserve existing datasets. |
 | REQ-018 | Manage independent experiment drafts | Create, rename, duplicate and delete drafts with stable identities. Each draft preserves its own dataset, target and task while navigating the workspace. |
 
+### F-002 engine acceptance criteria
+
+- **REQ-002 / REQ-003.** Require an existing target, at least one observed feature value, and a target value on every row. Reject non-finite numeric targets, incompatible task/target pairs and mixed classifier/regressor lists before fitting. Regression accepts real numeric targets. Classification accepts discrete labels, including strings and numeric class labels, with at least two classes. Runs sharing a dataset can select their targets independently.
+- **REQ-004 / REQ-007.** Apply only the selected preprocessing options. With all options disabled or no configuration supplied, each model receives the raw feature frame and may fail if it cannot use those inputs. Reject unsupported feature dtypes with the column names and types, including datetime and timedelta. Keep usable features when missing-value handling or encoding is enabled and handle unseen holdout categories according to the selected encoder.
+- **REQ-006 / NFR-001.** A test fraction is strictly between 0 and 1 and a seed is an integer from 0 to 4,294,967,295. Classifiers use a stratified holdout and require every class in both partitions. Reject infeasible or rounded allocations that leave a class out and ask the user to adjust the fraction or supply more samples. Regression uses a shuffled, unstratified holdout. Every candidate uses the same rows and independent transformers and estimators.
+- **REQ-007 / NFR-006.** Keep successful candidates when another combination fails. Reject an empty model list and explicitly report when all candidates fail. Candidate logs omit raw exception messages that could include dataset cells. Visible structured candidate failures are an F-007/F-019 deliverable.
+- **REQ-008–010.** Macro classification precision, recall and F1 use zero when a per-class division is undefined. For a one-row or constant regression holdout, preserve finite MAE and RMSE and represent unavailable R² with Python `None` (JSON null). Treat non-finite R² as unavailable and sort it after available scores. A candidate whose error metrics cannot be computed reliably fails explicitly.
+
 ### F-005 acceptance criteria
 
 These describe the first upload slice. F-025 supersedes its single-dataset browser layout and selection reset behavior.

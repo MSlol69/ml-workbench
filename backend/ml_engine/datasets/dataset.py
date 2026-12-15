@@ -26,7 +26,7 @@ class Dataset:
         self.name = name
         self.data = pd.read_csv(file)
         self.columns = self.data.columns.tolist()
-        self.y_label = None
+        self.y_label: str | None = None
 
     def set_y_label(self, y_label: str)->None:
         """Select an existing column as the prediction target.
@@ -41,18 +41,24 @@ class Dataset:
             raise ValueError(f"Column '{y_label}' does not exist")
         self.y_label = y_label
 
-    def get_features_target(self) -> tuple[pd.DataFrame, pd.Series]:
-        """Separate the selected target from the feature columns.
+    def get_features_target(self, target: str | None = None) -> tuple[pd.DataFrame, pd.Series]:
+        """Separate a target from the features without changing the dataset selection.
+
+        Args:
+            target: Per-run target, or None to use the dataset's selected target.
 
         Returns:
             A pair containing the feature data frame and target series.
 
         Raises:
-            ValueError: No target column has been selected.
+            ValueError: No target column has been selected or the column is absent.
         """
-        if self.y_label is None:
-            raise ValueError(f"No y_label selected.")
-        y = self.data[self.y_label]
-        X = self.data.drop(columns=[self.y_label])
+        selected_target = self.y_label if target is None else target
+        if selected_target is None:
+            raise ValueError("No y_label selected. Select a target column before training.")
+        if selected_target not in self.data.columns:
+            raise ValueError(f"Column {selected_target!r} does not exist")
+        y = self.data[selected_target]
+        X = self.data.drop(columns=[selected_target])
         return X, y
 

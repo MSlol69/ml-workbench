@@ -4,19 +4,3 @@ files = ["."]
 strict = true
 explicit_package_bases = true
 exclude_gitignore = true
-
-# Existing optional-value contracts remain out of scope. See docs/project_status.md.
-exclude = [
-    '^backend/ml_engine/datasets/dataset\.py$',
-    '^backend/ml_engine/experiments/experiment\.py$',
-    '^backend/ml_engine/models/model_config\.py$',
-]
-
-[[tool.mypy.overrides]]
-module = [
-    "backend.ml_engine.datasets.dataset",
-    "backend.ml_engine.experiments.experiment",
-    "backend.ml_engine.models.model_config",
-]
-# Keep checking callers against the imported signatures while these modules are excluded.
-follow_imports = "silent"

@@ -37,7 +37,7 @@ def create_comparison_dataframe(
     rows = []
     # Preserve the association with the fitted pipeline after rows are sorted.
     for i, result in enumerate(results):
-        row = {
+        row: dict[str, int | str | float | None] = {
             "result_id": i,
             "model_name": result.model_name,
             "preprocessing_name": result.preprocessing_name,
@@ -57,7 +57,7 @@ def sort_comparison_dataframe(
         sort_by: Name of a supported metric column.
 
     Returns:
-        A sorted data frame that preserves the result IDs.
+        A sorted data frame that preserves result IDs and places unavailable scores last.
 
     Raises:
         TypeError: The input is not a data frame.
@@ -71,5 +71,5 @@ def sort_comparison_dataframe(
     if sort_by not in METRIC_DIRECTIONS["higher"] and sort_by not in METRIC_DIRECTIONS["lower"]:
         raise ValueError("sort_by not a valid sorting direction")
     ascending = False if sort_by in METRIC_DIRECTIONS["higher"] else True
-    return df.sort_values(by=sort_by, ascending=ascending)
+    return df.sort_values(by=sort_by, ascending=ascending, na_position="last")
 

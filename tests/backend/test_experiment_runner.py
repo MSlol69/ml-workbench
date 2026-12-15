@@ -229,12 +229,14 @@ def test_experiment_does_not_modify_dataset(experiment: Experiment) -> None:
     Args:
         experiment: Configured experiment fixture for the scenario.
     """
-    original_data = experiment.dataset.data.copy(deep=True)
+    dataset = experiment.dataset
+    assert dataset is not None
+    original_data = dataset.data.copy(deep=True)
 
     ExperimentRunner(experiment).run_experiment()
 
     pd.testing.assert_frame_equal(
-        experiment.dataset.data,
+        dataset.data,
         original_data
     )
 

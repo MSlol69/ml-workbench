@@ -19,7 +19,7 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 | ID | Item / rationale | Priority | Status | Requirements / acceptance direction |
 | --- | --- | --- | --- | --- |
 | F-001 | Establish controlled AI-assisted workflow and environment | P0 | In progress | NFR-001, 003, 008; docs, dependency setup and verified test baseline |
-| F-002 | Stabilize existing ML engine | P0 | Planned | REQ-002–009; validate split, task type, dtype handling and no-op behavior; retain successes |
+| F-002 | Stabilize existing ML engine | P0 | Done | [Engine acceptance criteria](requirements.md#f-002-engine-acceptance-criteria), REQ-002–004 and REQ-006–010 engine scope; catalog and execution API follow in F-006/F-007 |
 | F-003 | FastAPI foundation and input validation | P0 | In progress | [Health endpoint slice](#f-003--fastapi-application-and-health-endpoint) complete; REQ-001–007 and REQ-013 remain for later API work |
 | F-004 | React/Vite application shell | P0 | Done | [Health status UI and frontend tooling](#f-004--reactvite-application-shell); REQ-012, NFR-002, NFR-003, NFR-004, NFR-007 |
 | F-005 | CSV upload and target selection | P0 | Done | [F-005 acceptance criteria](requirements.md#f-005-acceptance-criteria), REQ-001–003 |
@@ -33,6 +33,11 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 | F-013 | Grid search / hyperparameter optimization | P1 | Deferred | REQ-015; training-only tuning, separate holdout, bounded search |
 | F-014 | Experiment history and persistence | P2 | Deferred | REQ-016; ownership, retrieval, deletion, retention |
 | F-015 | Advanced ML visualizations, e.g. SHAP | TBD | Proposed | Example idea from planning, not approved for implementation; assess value, model compatibility and compute cost first |
+
+### F-002 — Stabilize the ML engine
+
+- **Completion evidence.** The full 206-case Python suite passed, including 56 added cases for validation, stratified splitting, shared target selection, preprocessing, leakage, safe failure handling, metrics and comparison. Full strict mypy and its independent audit passed across 49 files. The dependency and environment checks passed, as did 25 Vitest cases and the production build.
+- **Scope handoff.** F-006 defines catalog and parameter validation. F-007/F-019 define structured execution and candidate failures, including safe display and stable result IDs. See [ADR-013](decisions.md#adr-013--holdout-and-metric-policy-f-002).
 
 ### F-003 — FastAPI application and health endpoint
 
@@ -68,12 +73,12 @@ Priorities: P0 = portfolio MVP essential; P1 = important after the core flow; P2
 | ID | Original issue | Status / next action |
 | --- | --- | --- |
 | F-016 | Configurable fill value for constant categorical imputation | Proposed; verify current options and user need; link to REQ-004 if accepted |
-| F-017 | Automatic column type detection | In progress; numeric/object/category/string detection is present; verify booleans, other dtypes and missing cases; fold remaining work into F-002 |
-| F-018 | Detect model compatibility with preprocessed data | Proposed; existing task-type check and exception handling are not full data compatibility validation; consider explicit errors under F-002 |
-| F-019 | Avoid aborting experiment on one failed combination | In progress; implementation is visible, but verify tests and expose failed combinations through API under REQ-007 |
-| F-020 | Use logger | In progress; shared logger and runner exception logging exist; verify initialization and safe error reporting under NFR-006 |
+| F-017 | Automatic column type detection | Done under F-002 (REQ-004); full-run tests verify supported dtypes, nullable booleans, missing features and explicit datetime/timedelta rejection |
+| F-018 | Detect model compatibility with preprocessed data | Proposed; target/task validation and candidate failure isolation are verified. Evaluate configuration hints alongside the F-006 catalog |
+| F-019 | Avoid aborting experiment on one failed combination | In progress; engine continuation and all-failure handling verified. Structured user-visible failures remain in F-007 (REQ-007) |
+| F-020 | Use logger | In progress; sanitized runner failure logging verified. Application-level initialization and safe request reporting remain open (NFR-006) |
 
-The original GridSearch item is covered by F-013. The owner should review the migrated issues before marking them done or scheduling extra scope.
+The original GridSearch item is covered by F-013.
 
 ### F-021 — Apply the comment and docstring convention
 
@@ -91,9 +96,9 @@ The original GridSearch item is covered by F-013. The owner should review the mi
 - Status: Done
 - Priority: TBD
 - Rationale: Expand strict mypy coverage of existing Python code and tests.
-- Acceptance criteria: Resolve non-optional typing findings without changing runtime behavior, `None` handling, validation, or test assertions. Restore strict CI coverage where the remaining findings allow it.
+- Acceptance criteria: Resolve existing typing findings and restore repository-wide strict CI coverage. Preserve intentional optional defaults and runtime validation.
 - Related requirements: NFR-003, NFR-008.
-- Verification: Strict CI type checking covers 41 files. The full audit retains five findings in the deferred optional-value contracts. All 121 pytest cases, the environment check, and `pip check` passed locally.
+- Verification: F-002 closed the last five optional-value findings in `Dataset`, `ModelConfig` and `Experiment`, including optional result names. The configured check and independent audit passed for all 49 Python files without the three exclusions.
 
 ### F-023 — Searchable, compact column selection
 

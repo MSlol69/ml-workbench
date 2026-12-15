@@ -55,8 +55,8 @@ The frontend API client uses the relative `/api` prefix. In development, the bro
 ## Planned end-to-end data flow
 
 1. The frontend uploads and manages CSVs. The API validates uploads, owns their inventory and serves bounded previews. Each browser draft references a shared dataset UUID and owns its target and task.
-2. A future execution request submits a validated snapshot of dataset, target, task, split settings, preprocessing configurations and model specifications. The API validates options against a server-side catalog and a trusted factory constructs estimators. The run uses its own target selection to avoid mutating the shared Dataset.
-3. The engine creates a shared split, then fits an independent preprocessing/estimator pipeline for each combination on training data. Evaluation uses held-out data. Individual failures are recorded without invalidating other successes.
+2. A future execution request submits a validated snapshot of dataset, target, task, split settings, preprocessing configurations and model specifications. The API validates options against a server-side catalog and a trusted factory constructs estimators. The service passes the selected column to `Experiment(target=...)` so that runs read the shared dataset without writing its target selection or copying the entire table for each draft.
+3. The engine validates the target and creates a shared split, then fits an independent preprocessing/estimator pipeline for each combination on training data. All-disabled preprocessing passes the feature frame to the estimator. Evaluation uses held-out data. The runner retains successful results and logs failed candidates with sanitized exception information.
 4. The API returns JSON-safe result metadata, metrics and failure information. The UI displays sortable tables and charts. Fitted Python objects remain server-side.
 5. On explicit user selection, the server resolves the experiment and result identifiers, serializes the fitted pipeline and returns an artifact download with appropriate metadata and warnings. Sorting does not affect the result identity.
 
@@ -84,7 +84,9 @@ Metadata reports `original_size_bytes`, `estimated_memory_bytes`, UTC `uploaded_
 
 ## ML integrity and model export
 
-Use scikit-learn Pipelines and ColumnTransformer. Fit on training data only; do not derive preprocessing statistics from the holdout. Compare models on the same split. For later CV/search, fit the complete pipeline inside each fold, tune using training folds, and evaluate on an untouched test set. Preserve result identity across sorting and display metric direction and averaging semantics. Validate unusual dtypes and small/imbalanced datasets rather than dropping features or implying unsupported comparability.
+The classification holdout is stratified and requires every class in train and test. Regression uses an unstratified, shuffled holdout. With a fixed split seed, row selection repeats for the same data and task. Estimator reproducibility still depends on estimator settings. For later CV/search, fit the complete pipeline inside each fold, tune using training folds, and evaluate on an untouched test set.
+
+Serialize metric dictionaries from `ExperimentResult` in the future API to preserve `None` as JSON null for unavailable R². Pandas comparison tables can represent that absence internally as NaN. The engine sorts unavailable scores last and retains positional result IDs through sorting. F-007 owns stable execution-scoped IDs and structured candidate failures.
 
 A downloaded pipeline should contain the fitted preprocessing and estimator, with feature schema and environment/version information documented or provided as metadata. Joblib/pickle-style artifacts are only for trusted use: never accept them as user uploads or load untrusted artifacts. The serialization format and storage details remain to be finalized.
 

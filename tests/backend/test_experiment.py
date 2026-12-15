@@ -124,7 +124,7 @@ def test_split_data_without_dataset(experiment: Experiment) -> None:
     Args:
         experiment: Configured experiment fixture for the scenario.
     """
-    experiment.dataset = None  # type: ignore[assignment]
+    experiment.dataset = None
     with pytest.raises(ValueError):
         experiment.split_data()
 
