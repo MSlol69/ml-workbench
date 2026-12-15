@@ -1,0 +1,324 @@
+/* Share the workspace spacing scale across statistics, training and results panels. */
+.analysis-panel, .training-panel, .results-page .panel {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.analysis-panel, .training-panel, .results-page > .panel, .workbench-chart {
+  scroll-margin-block-start: var(--sticky-clearance);
+}
+
+/* Keep headers readable at small widths by scrolling the table at its natural reading width. */
+.statistics-table, .comparison-table, .matrix-table {
+  overflow-wrap: normal;
+}
+
+.statistics-table :is(th, td), .comparison-table :is(th, td), .matrix-table :is(th, td) {
+  min-inline-size: 5rem;
+}
+
+.statistics-table th:first-child, .comparison-table :is(th, td):nth-child(-n + 2) {
+  min-inline-size: 9rem;
+  max-inline-size: 16rem;
+  overflow-wrap: anywhere;
+}
+
+.statistics-scroll {
+  max-block-size: 31rem;
+}
+
+.statistics-scroll thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+}
+
+.section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--space-3) var(--space-6);
+}
+
+.section-heading .field {
+  flex: 0 1 17rem;
+}
+
+.plain-fieldset {
+  min-inline-size: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.target-controls {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.metric-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-2);
+}
+
+.metric-summary > div {
+  padding: var(--space-3);
+  background: var(--surface-alt);
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+
+.metric-summary dt, .stat-values dt {
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+
+.metric-summary dd {
+  font-weight: 650;
+}
+
+.training-panel output {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--target-size);
+}
+
+.run-progress {
+  display: grid;
+  gap: var(--space-2);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  padding: var(--space-4);
+}
+
+.run-progress progress {
+  inline-size: 100%;
+  block-size: 0.85rem;
+  accent-color: var(--accent);
+}
+
+.preview-role, .role-label {
+  display: block;
+  font-size: var(--font-caption);
+  font-weight: 650;
+}
+
+[data-column-role="excluded"] {
+  background: var(--surface-alt);
+  color: var(--muted);
+}
+
+[data-column-role="target"] .role-label {
+  color: var(--accent-hover);
+}
+
+.preview-table .target-marker {
+  display: block;
+  inline-size: max-content;
+}
+
+.statistics-table .feature-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+  min-block-size: var(--target-size);
+}
+
+.stat-values {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(4.5rem, 1fr));
+  gap: var(--space-1) var(--space-2);
+}
+
+.stat-values dd, .plot-value, .matrix-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  gap: var(--space-2);
+  max-block-size: 14rem;
+  overflow: auto;
+  min-inline-size: 0;
+  padding: var(--space-2);
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.analysis-columns label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: 2rem;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* Graphics fit the panel and keep a text equivalent in figures and tables. */
+.workbench-chart {
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--stroke) solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.workbench-chart figcaption {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.plot-bars, .candidate-failures {
+  display: grid;
+  gap: var(--space-2);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.plot-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(2rem, 5fr) minmax(3rem, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-small);
+  overflow-wrap: anywhere;
+}
+
+.bar-track {
+  position: relative;
+  min-block-size: 0.7rem;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  border: var(--stroke) solid var(--border);
+}
+
+.bar-track[data-signed="true"]::before {
+  content: '';
+  position: absolute;
+  inset-block: -0.15rem;
+  inset-inline-start: 50%;
+  border-inline-start: var(--stroke) solid var(--ink);
+}
+
+.bar-track i {
+  position: absolute;
+  inset-block: 0;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+}
+
+.bar-track .bar-negative {
+  background: var(--danger);
+}
+
+.plot-value {
+  text-align: end;
+}
+
+.scatter-plot svg, .box-plot {
+  inline-size: min(100%, 24rem);
+}
+
+.scatter-plot {
+  justify-items: center;
+}
+
+.scatter-plot figcaption, .scatter-plot p:first-of-type {
+  justify-self: start;
+}
+
+.plot-bars {
+  max-block-size: 29rem;
+  overflow: auto;
+}
+
+.plot-grid, .plot-reference, .plot-whisker {
+  stroke: var(--control-border);
+  stroke-width: 0.4;
+  fill: none;
+}
+
+.plot-reference {
+  stroke: var(--ink);
+  stroke-dasharray: 2 2;
+}
+
+.plot-point {
+  fill: var(--accent);
+  opacity: 0.65;
+}
+
+.plot-box {
+  fill: var(--accent-soft);
+  stroke: var(--accent);
+  stroke-width: 0.5;
+}
+
+.matrix-table th {
+  overflow-wrap: anywhere;
+  max-inline-size: 9rem;
+}
+
+.matrix-value {
+  text-align: center;
+  background: color-mix(in srgb, #a4c4fc var(--strength), var(--surface));
+}
+
+.matrix-value[data-sign="negative"] {
+  background: color-mix(in srgb, #ffa69d var(--strength), var(--surface));
+}
+
+.matrix-value[data-sign="unavailable"] {
+  background: var(--surface-alt);
+}
+
+.matrix-value small {
+  display: block;
+  white-space: nowrap;
+}
+
+[data-selected="true"] {
+  background: var(--accent-soft);
+}
+
+.candidate-failures li {
+  border-inline-start: 0.2rem solid var(--danger);
+  padding: var(--space-2) var(--space-3);
+  background: var(--danger-soft);
+  overflow-wrap: anywhere;
+}
+
+.parameter-details summary {
+  cursor: pointer;
+  margin-block-end: var(--space-2);
+}
+
+@media (max-width: 32rem) {
+  .section-heading .field {
+    flex-basis: 100%;
+  }
+
+  .workbench-chart {
+    padding: var(--space-3);
+  }
+
+  .plot-bars li {
+    grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .bar-track {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+}

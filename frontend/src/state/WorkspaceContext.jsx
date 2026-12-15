@@ -3,56 +3,101 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { checkApiHealth } from '../api/client';
 import { deleteDataset, listDatasets, patchDatasetTarget, uploadDataset } from '../api/datasets';
 
+import { deleteStoredExperiment, renameStoredExperiment } from '../api/experiments';
+import { useExecutionMonitor } from './executionMonitor';
+import { duplicateName, MAX_EXPERIMENT_NAME, nameTaken } from './experimentNames';
+
+export { MAX_EXPERIMENT_NAME };
 const WorkspaceContext = createContext(null);
-export const MAX_EXPERIMENT_NAME = 120;
-const initialConfig = { datasetId: '', datasetName: '', target: '', task: '', preprocessing: [], models: [] };
+const initialConfig = {
+  datasetId: '', datasetName: '', target: '', task: '', preprocessing: [], models: [],
+  excludedColumns: [], testSize: 0.2, seed: 42, touched: [],
+};
 
 /** Read temporary workspace data and commands from outside the route tree. */
 export function useWorkspace() {
   return useContext(WorkspaceContext);
 }
 
-/** Own browser-session drafts, the latest API inventory and connection state. */
+/** Identify the UI state that cannot accept changes to training settings. */
+export function isLocked(entry) {
+  return entry.submitting || entry.submissionUncertain || ['running', 'completed'].includes(entry.execution?.status);
+}
+
+/** Own editable drafts, shared inventory and active execution monitoring during route changes. */
 export function WorkspaceProvider({ children }) {
   const [experiments, setExperiments] = useState([]);
   const nextNumber = useRef(1);
   const connection = useConnection();
   const datasets = useInventory();
+  const monitor = useExecutionMonitor(setExperiments);
 
-  /** Create a fresh identity, optionally preserving only the original draft configuration. */
+  /** Create an independent copy of editable settings, with fresh candidate identities. */
   function createExperiment(source) {
     const id = globalThis.crypto.randomUUID();
-    const name = source ? `${source.name.slice(0, MAX_EXPERIMENT_NAME - 5)} copy`
-      : `Experiment ${nextNumber.current++}`;
     const updatedAt = new Date().toISOString();
-    // Candidate settings are primitive values. Copy each record and its parameter map to avoid sharing edits.
     const config = source ? {
       datasetId: source.datasetId, datasetName: source.datasetName, target: source.target, task: source.task,
+      excludedColumns: [...source.excludedColumns], testSize: source.testSize, seed: source.seed,
+      touched: [...source.touched],
       preprocessing: source.preprocessing.map((item) => ({ ...item, id: globalThis.crypto.randomUUID() })),
       models: source.models.map((item) => ({
         ...item, id: globalThis.crypto.randomUUID(), parameters: { ...item.parameters },
       })),
     } : initialConfig;
-    setExperiments((previous) => [...previous, { id, name, updatedAt, ...config }]);
+    let proposed = source ? '' : `Experiment ${nextNumber.current++}`;
+    while (proposed && nameTaken(experiments, proposed)) proposed = `Experiment ${nextNumber.current++}`;
+    setExperiments((previous) => [...previous, {
+      id, name: source ? duplicateName(previous, source.name) : proposed, updatedAt, ...config,
+    }]);
     return id;
   }
 
-  /** Apply edits to a single draft and keep its identity and neighboring drafts intact. */
-  function updateExperiment(id, changes) {
+  /** Record which section the user meaningfully edited without affecting readiness rules. */
+  function updateExperiment(id, changes, section = 'data') {
     const updatedAt = new Date().toISOString();
     setExperiments((previous) => previous.map((entry) => (
-      entry.id === id ? { ...entry, ...(typeof changes === 'function' ? changes(entry) : changes), updatedAt } : entry
+      entry.id === id && !isLocked(entry) ? {
+        ...entry, ...(typeof changes === 'function' ? changes(entry) : changes), updatedAt,
+        touched: [...new Set([...entry.touched, section])], submissionIssues: [], executionError: entry.execution ? null : entry.executionError,
+      } : entry
     )));
   }
 
-  /** Remove a draft without touching any shared datasets or other experiments. */
-  function removeExperiment(id) {
-    setExperiments((previous) => previous.filter((entry) => entry.id !== id));
+  /** Expose untouched blocking issues after the user opens Training for this draft. */
+  const inspectReadiness = useCallback((id) => {
+    setExperiments((previous) => previous.map((entry) => entry.id === id && !entry.inspected
+      ? { ...entry, inspected: true } : entry));
+  }, []);
+
+  /** Validate local names and keep the server's display name synchronized for recovered runs. */
+  async function renameExperiment(entry, name) {
+    if (nameTaken(experiments, name, entry.id)) throw new Error('An experiment already uses this name. Choose a different name.');
+    if (entry.execution) await renameStoredExperiment(entry.id, name);
+    monitor.recordRename(entry.id, name);
+    setExperiments((previous) => previous.map((item) => item.id === entry.id
+      ? { ...item, name, updatedAt: new Date().toISOString() } : item));
+  }
+
+  /** Let the backend release pipelines before removing an executed experiment from the workspace. */
+  async function removeExperiment(entry) {
+    if (entry.execution) await deleteStoredExperiment(entry.id);
+    monitor.forget([entry.id]);
+    setExperiments((previous) => previous.filter((item) => item.id !== entry.id));
+  }
+
+  /** Keep drafts available and remove exactly the completed experiments confirmed in the dialog. */
+  async function removeDataset(id, confirmed = []) {
+    await datasets.removeDataset(id, confirmed.map((entry) => entry.execution.execution_id));
+    const affectedIds = new Set(confirmed.map((entry) => entry.id));
+    monitor.forget(affectedIds);
+    setExperiments((previous) => previous.filter((entry) => !affectedIds.has(entry.id)));
   }
 
   return (
     <WorkspaceContext.Provider value={{
-      ...connection, ...datasets, experiments, createExperiment, updateExperiment, removeExperiment,
+      ...connection, ...datasets, ...monitor, experiments, createExperiment, updateExperiment, inspectReadiness,
+      renameExperiment, removeExperiment, removeDataset,
     }}>
       {children}
     </WorkspaceContext.Provider>
@@ -150,6 +195,6 @@ function useInventory() {
       });
       return metadata;
     }),
-    removeDataset: (id) => mutate('delete', () => deleteDataset(id)),
+    removeDataset: (id, confirmed) => mutate('delete', () => deleteDataset(id, confirmed)),
   };
 }

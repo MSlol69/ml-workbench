@@ -23,7 +23,7 @@ export default function HelpPage() {
           <li>Upload a CSV in <Link to="/datasets">Uploaded Data</Link>.</li>
           <li>Open <Link to="/experiments">All Experiments</Link> and create a draft.</li>
           <li>On the Data tab, choose the dataset, target column and task type.</li>
-          <li>Add model candidates and optional preprocessing configurations. Review the validation messages in the affected tabs.</li>
+          <li>Review column statistics and include the features you want to use. Add models and optional preprocessing configurations.</li>
         </ol>
       </section>
       <section id="csv" className="panel help-section">
@@ -40,9 +40,9 @@ export default function HelpPage() {
       </section>
       <section id="training-results" className="panel help-section">
         <h2>Training and results</h2>
-        <p>The catalog describes each preprocessing step and model parameter. A draft can be validated now. Training, comparisons and downloads are planned.</p>
-        <p>Fit preprocessing and models on training data. Use a held-out test set to compare candidates and reduce data leakage. Classification reports measures such as accuracy and F1, while regression reports prediction error.</p>
-        <p>Once export is available, load a serialized pipeline only from a source you trust. Deserializing a pickle or joblib artifact can execute code.</p>
+        <p>Open Training to set the holdout fraction and split seed, review the candidate count, and start the run. Use Results to compare metrics, inspect predictions and review failed candidates.</p>
+        <p>Use the training partition to guide feature selection. Exploring full-dataset relationships can influence choices based on test rows. The workbench fits preprocessing and models on training rows and evaluates each candidate on the same held-out rows.</p>
+        <p>Use Duplicate & Edit to try changes after training. Accepted executions are recoverable while the same API process is running.</p>
       </section>
       <section id="troubleshooting" className="panel help-section">
         <h2>Troubleshooting</h2>

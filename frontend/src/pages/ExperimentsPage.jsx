@@ -7,13 +7,13 @@ import { useWorkspace } from '../state/WorkspaceContext';
 
 /** Search local drafts and open or manage them without changing their dataset references. */
 export default function ExperimentsPage() {
-  const { experiments, inventory, createExperiment } = useWorkspace();
+  const { experiments, inventory, createExperiment, recovering } = useWorkspace();
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
   const navigate = useNavigate();
-  // Every implemented experiment is a draft. Keep the filter tied to the displayed status.
+  // The backend owns lifecycle states for executed experiments.
   const visible = experiments.filter((entry) => entry.name.toLowerCase().includes(query.trim().toLowerCase())
-    && (status === 'all' || status === 'draft'));
+    && (status === 'all' || status === (entry.execution?.status ?? 'draft')));
   const datasets = inventory?.datasets ?? [];
 
   return (
@@ -21,7 +21,7 @@ export default function ExperimentsPage() {
       <header className="page-heading">
         <div>
           <h1>All Experiments</h1>
-          <p className="muted">Manage independent experiment drafts in this browser session.</p>
+          <p className="muted">Manage drafts and compare executions in the local workspace.</p>
         </div>
         <button className="button button-primary"
           onClick={() => navigate(`/experiments/${createExperiment()}/data`)}>New Experiment</button>
@@ -35,6 +35,9 @@ export default function ExperimentsPage() {
             <select value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="all">All statuses</option>
               <option value="draft">Draft</option>
+              <option value="running">Running</option>
+              <option value="completed">Completed</option>
+              <option value="failed">Failed</option>
             </select>
           </label>
         </div>
@@ -56,7 +59,7 @@ export default function ExperimentsPage() {
                         {inventory && entry.datasetId && !resident && <span className="muted"> (unavailable)</span>}
                       </td>
                       <td className="task-label">{entry.task || '—'}</td>
-                      <td><span className="badge">Draft</span></td>
+                      <td><span className="badge task-label">{entry.execution?.status ?? "Draft"}</span></td>
                       <td><time dateTime={entry.updatedAt}>{formatTimestamp(entry.updatedAt)}</time></td>
                       <td><ExperimentActions experiment={entry} /></td>
                     </tr>
@@ -65,7 +68,7 @@ export default function ExperimentsPage() {
               </tbody>
             </table>
           </div>
-        ) : <p className="empty-state">{experiments.length ? 'No experiments match your filters.' : 'No experiments yet. Create a draft to start.'}</p>}
+        ) : <p className="empty-state">{recovering ? 'Checking for stored executions…' : experiments.length ? 'No experiments match your filters.' : 'No experiments yet. Create a draft to start.'}</p>}
       </section>
     </div>
   );

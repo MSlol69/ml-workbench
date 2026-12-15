@@ -25,6 +25,9 @@ export function ConfigurationReadiness({ validation, datasetMissing }) {
   } else if (validation.status === 'unavailable') {
     title = 'Configuration validation is unavailable.';
     description = '';
+  } else if (validation.neutral) {
+    title = 'Configure your experiment';
+    description = 'Choose data and add a model. Review execution readiness in Training.';
   } else if (validation.ready) {
     title = 'Ready for execution';
     description = validation.issues.length ? 'Review the warnings before continuing.' : '';

@@ -26,7 +26,7 @@ export async function validateConfiguration(body, signal) {
   const validation = await response.json();
   if (typeof validation?.ready !== 'boolean' || !Array.isArray(validation.issues)
       || validation.issues.some((issue) => !['error', 'warning'].includes(issue?.severity)
-        || !['data', 'preprocessing', 'models'].includes(issue?.section)
+        || !['data', 'preprocessing', 'models', 'training'].includes(issue?.section)
         || typeof issue?.message !== 'string')) {
     throw new Error('Unexpected validation response.');
   }

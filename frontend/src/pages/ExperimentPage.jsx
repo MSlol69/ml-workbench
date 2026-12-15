@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, Navigate, NavLink, useParams } from 'react-router';
 
 import DataConfiguration from '../features/experiments/DataConfiguration';
@@ -5,23 +6,26 @@ import ExperimentActions from '../features/experiments/ExperimentActions';
 import { ConfigurationReadiness, sectionStatus } from '../features/experiments/ConfigurationFeedback';
 import ModelConfiguration from '../features/experiments/ModelConfiguration';
 import PreprocessingConfiguration from '../features/experiments/PreprocessingConfiguration';
-import { useWorkspace } from '../state/WorkspaceContext';
+import Results from '../features/experiments/Results';
+import Training from '../features/experiments/Training';
+import { isLocked, useWorkspace } from '../state/WorkspaceContext';
 import { useConfigurationOptions, useConfigurationValidation } from '../state/experimentConfiguration';
 
 const tabs = [
   { route: 'data', title: 'Data' },
   { route: 'preprocessing', title: 'Preprocessing' },
   { route: 'models', title: 'Models' },
-  { route: 'training', title: 'Training', planned: 'Review candidate combinations, set the evaluation split and start an execution.' },
-  { route: 'results', title: 'Results', planned: 'Compare successful and failed candidates from a specific execution and download fitted pipelines.' },
+  { route: 'training', title: 'Training' },
+  { route: 'results', title: 'Results' },
 ];
 
 /** Resolve a draft by its immutable ID and render a freely navigable experiment workspace. */
 export default function ExperimentPage() {
   const { id, tab } = useParams();
-  const { experiments } = useWorkspace();
+  const { experiments, recovering } = useWorkspace();
   const experiment = experiments.find((entry) => entry.id === id);
   const options = useConfigurationOptions(Boolean(experiment));
+  if (!experiment && recovering) return <p role="status">Loading experiment workspace…</p>;
   if (!experiment) return <RouteMessage title="Experiment not found" to="/experiments" label="All Experiments">This draft is unavailable in the current browser session.</RouteMessage>;
   if (!tab) return <Navigate to="data" replace />;
   const active = tabs.find((entry) => entry.route === tab);
@@ -31,24 +35,33 @@ export default function ExperimentPage() {
 
 /** Associate validation with one draft while preserving it across that draft's tabs. */
 function ExperimentWorkspace({ experiment, active, options }) {
-  const { inventory, connection, retryConnection, connectionAttempt, updateExperiment } = useWorkspace();
+  const { inventory, connection, retryConnection, connectionAttempt, updateExperiment, inspectReadiness } = useWorkspace();
   const { id } = experiment;
   const tab = active.route;
   const resident = inventory?.datasets.find((entry) => entry.dataset_id === experiment.datasetId);
   const unavailable = Boolean(inventory && experiment.datasetId && !resident);
   const validation = useConfigurationValidation(experiment, unavailable, connection === 'error', connectionAttempt);
-  const issues = validation.issues.filter((issue) => issue.section === tab);
-  const editCandidates = (key) => (edit) => updateExperiment(id, (current) => ({ [key]: edit(current[key]) }));
-  const retryValidation = () => {
+  const locked = isLocked(experiment);
+  useEffect(() => {
+    if (tab === 'training') inspectReadiness(id);
+  }, [tab, id, inspectReadiness]);
+  const revealed = experiment.inspected || tab === 'training';
+  const visibleIssues = validation.issues.filter((issue) => revealed || experiment.touched.includes(issue.section)
+    || (issue.section === 'preprocessing' && experiment.touched.includes('data') && issue.severity === 'warning'));
+  const issues = visibleIssues.filter((issue) => issue.section === tab);
+  const displayValidation = { ...validation, issues: visibleIssues, retry: retryValidation,
+    neutral: !revealed && !visibleIssues.some((issue) => issue.severity === 'error') && !validation.ready };
+  const editCandidates = (key) => (edit) => updateExperiment(id, (current) => ({ [key]: edit(current[key]) }), key);
+  function retryValidation() {
     if (connection === 'error') retryConnection();
     validation.retry();
-  };
+  }
   return (
     <div className="page-stack">
       <header className="page-heading">
         <div>
           <h1>{experiment.name}</h1>
-          <span className="badge">Draft</span>
+          <span className="badge task-label">{experiment.submitting ? "Submitting" : experiment.execution?.status ?? "Draft"}</span>
         </div>
         <ExperimentActions key={experiment.id} experiment={experiment} openAfterDelete />
       </header>
@@ -62,11 +75,14 @@ function ExperimentWorkspace({ experiment, active, options }) {
         <div><dt>Preprocessing configurations</dt><dd>{experiment.preprocessing.length || 'Raw mode'}</dd></div>
         <div><dt>Model candidates</dt><dd>{experiment.models.length}</dd></div>
       </dl>
-      <ConfigurationReadiness validation={{ ...validation, retry: retryValidation }} datasetMissing={unavailable} />
+      {!locked && <ConfigurationReadiness validation={displayValidation} datasetMissing={unavailable} />}
+      {locked && <p className="notice" role="status">Training settings are locked for this execution. Use Duplicate &amp; Edit to make changes in a new draft.</p>}
       {/* URL-backed tabs use standard links and aria-current rather than local tab state. */}
       <nav className="experiment-tabs" aria-label="Experiment sections">
         {tabs.map((entry) => {
-          const status = entry.planned ? null : sectionStatus(validation, entry.route, unavailable);
+          const status = locked || ['training', 'results'].includes(entry.route)
+            || (!revealed && !experiment.touched.includes(entry.route) && !visibleIssues.some((issue) => issue.section === entry.route)
+              && !validation.ready) ? null : sectionStatus(displayValidation, entry.route, unavailable);
           const descriptionId = `${id}-${entry.route}-status`;
           return (
             <NavLink key={entry.route} to={`/experiments/${id}/${entry.route}`} end
@@ -78,19 +94,15 @@ function ExperimentWorkspace({ experiment, active, options }) {
           );
         })}
       </nav>
-      {tab === 'data' && <DataConfiguration experiment={experiment} issues={issues} />}
-      {tab === 'preprocessing' && <PreprocessingConfiguration candidates={experiment.preprocessing}
-        onChange={editCandidates('preprocessing')} options={options} issues={issues} />}
-      {tab === 'models' && <ModelConfiguration task={experiment.task} candidates={experiment.models}
-        onChange={editCandidates('models')} options={options} issues={issues} />}
-      {active.planned && (
-        <section className="panel">
-          <h2>{active.title}</h2>
-          <p className="muted">Planned functionality</p>
-          <p>{active.planned}</p>
-          <Link to="/help#training-results">Training and results documentation</Link>
-        </section>
-      )}
+      {tab === 'data' && <DataConfiguration experiment={experiment} issues={issues} locked={locked} />}
+      {tab === 'preprocessing' && <fieldset className="plain-fieldset page-stack" disabled={locked}>
+        <PreprocessingConfiguration candidates={experiment.preprocessing} onChange={editCandidates('preprocessing')} options={options} issues={issues} />
+      </fieldset>}
+      {tab === 'models' && <fieldset className="plain-fieldset page-stack" disabled={locked}>
+        <ModelConfiguration task={experiment.task} candidates={experiment.models} onChange={editCandidates('models')} options={options} issues={issues} />
+      </fieldset>}
+      {tab === 'training' && <Training experiment={experiment} dataset={resident} validation={validation} />}
+      {tab === 'results' && <Results experiment={experiment} />}
     </div>
   );
 }

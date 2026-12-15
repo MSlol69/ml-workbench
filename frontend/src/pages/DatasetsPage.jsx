@@ -10,12 +10,15 @@ import { useWorkspace } from '../state/WorkspaceContext';
 /** Manage shared CSV uploads using the backend inventory and its reported limits. */
 export default function DatasetsPage() {
   const { inventory, inventoryError, inventoryLoading, refreshInventory, experiments,
-    mutation, upload, removeDataset } = useWorkspace();
+    mutation, upload, removeDataset, refresh } = useWorkspace();
   const [pendingDelete, setPendingDelete] = useState(null);
   const [pendingTarget, setPendingTarget] = useState(null);
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState(null);
   const references = experiments.filter((entry) => entry.datasetId === pendingDelete?.dataset_id);
+  const completed = references.filter((entry) => entry.execution?.status === 'completed');
+  const drafts = references.filter((entry) => !entry.execution || entry.execution.status === 'failed');
+  const running = references.some((entry) => entry.execution?.status === 'running' || entry.submitting || entry.submissionUncertain);
   const limits = inventory?.limits;
 
   /** Keep experiment references visible while removing the backend data. */
@@ -26,10 +29,11 @@ export default function DatasetsPage() {
     setError(null);
     setNotice(null);
     try {
-      await removeDataset(dataset.dataset_id);
+      await removeDataset(dataset.dataset_id, completed);
       setNotice(`Deleted ${dataset.filename}.`);
     } catch (failure) {
       setError(failure.message);
+      if (failure.status === 409) void refresh();
     }
   }
 
@@ -61,7 +65,7 @@ export default function DatasetsPage() {
           <section className="panel" aria-labelledby="inventory-heading">
             <h2 id="inventory-heading">Datasets</h2>
             {inventory.datasets.length
-              ? <DatasetTable datasets={inventory.datasets} busy={Boolean(mutation)} onDelete={setPendingDelete}
+              ? <DatasetTable datasets={inventory.datasets} busy={Boolean(mutation)} onDelete={(dataset) => { setPendingDelete(dataset); void refresh(); }}
                 onEditTarget={(dataset) => {
                   setNotice(null);
                   setError(null);
@@ -80,15 +84,20 @@ export default function DatasetsPage() {
       {pendingDelete && (
         <ActionDialog title="Delete dataset" onCancel={() => setPendingDelete(null)}>
           <p>Remove <strong>{pendingDelete.filename}</strong> from temporary storage?</p>
-          {references.length > 0 && (
+          {drafts.length > 0 && (
             <div className="notice notice-warning">
               <p>These drafts will need a replacement dataset:</p>
-              <ul>{references.map((entry) => <li key={entry.id}>{entry.name}</li>)}</ul>
+              <ul>{drafts.map((entry) => <li key={entry.id}>{entry.name}</li>)}</ul>
             </div>
           )}
+          {completed.length > 0 && <div className="notice notice-warning">
+            <p>These completed experiments, their results and their fitted pipelines will be deleted:</p>
+            <ul>{completed.map((entry) => <li key={entry.id}>{entry.name}</li>)}</ul>
+          </div>}
+          {running && <p className="notice notice-warning">Wait for active training to finish before deleting this dataset.</p>}
           <form className="page-actions" onSubmit={confirmDelete}>
             <button type="button" className="button" onClick={() => setPendingDelete(null)}>Cancel</button>
-            <button className="button button-danger">Delete dataset</button>
+            <button className="button button-danger" disabled={running}>Delete dataset</button>
           </form>
         </ActionDialog>
       )}

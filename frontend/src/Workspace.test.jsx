@@ -32,6 +32,7 @@ const second = {
 function setup({ path = '/', initial = [], respondToUpload, respondToTarget } = {}) {
   let datasets = [...initial];
   const fetchMock = vi.fn(async (url, options) => {
+    if (url === '/api/executions') return Response.json([]);
     if (url === '/api/health') return Response.json({ status: 'ok' });
     if (url === '/api/datasets' && options?.method === 'POST') {
       const response = await respondToUpload();
@@ -232,7 +233,7 @@ test('F-027 / REQ-017 and REQ-018 copies current defaults without rewriting exis
   fireEvent.click(screen.getByRole('button', { name: 'Clear target' }));
   expect(screen.getByRole('combobox', { name: 'Target column' }).value).toBe('');
   fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
-  await screen.findByRole('heading', { name: 'Experiment 1 copy' });
+  await screen.findByRole('heading', { name: 'Experiment 1 (Copy)' });
   expect((await screen.findByRole('combobox', { name: 'Target column' })).value).toBe('');
   fireEvent.change(screen.getByLabelText('Dataset'), { target: { value: second.dataset_id } });
   expect((await screen.findByRole('combobox', { name: 'Target column' })).value).toBe('revenue');
@@ -244,7 +245,7 @@ test('F-027 / REQ-017 and REQ-018 copies current defaults without rewriting exis
   fireEvent.click(await within(clearDialog).findByRole('button', { name: 'Clear default' }));
   fireEvent.click(within(clearDialog).getByRole('button', { name: 'Save default' }));
   expect(await screen.findByText('Default target cleared for sales.csv.')).toBeTruthy();
-  fireEvent.click(screen.getByRole('link', { name: /Experiment 1 copy/ }));
+  fireEvent.click(screen.getByRole('link', { name: /Experiment 1 \(Copy\)/ }));
   expect((await screen.findByRole('combobox', { name: 'Target column' })).value).toBe('revenue');
 });
 
@@ -280,12 +281,12 @@ test('F-025 / REQ-018 renames, duplicates and deletes drafts using stable identi
   expect(await screen.findByRole('heading', { name: 'Returns' })).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
-  expect(await screen.findByRole('heading', { name: 'Returns copy' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Returns (Copy)' })).toBeTruthy();
   expect((await screen.findByLabelText('Target column')).value).toBe('returned');
   fireEvent.click(screen.getByRole('link', { name: 'All Experiments' }));
   fireEvent.change(screen.getByLabelText('Search experiments'), { target: { value: 'copy' } });
   fireEvent.change(screen.getByLabelText('Filter by status'), { target: { value: 'draft' } });
-  const row = within(screen.getByRole('table', { name: 'Experiment drafts' })).getByRole('row', { name: /Returns copy/ });
+  const row = within(screen.getByRole('table', { name: 'Experiment drafts' })).getByRole('row', { name: /Returns \(Copy\)/ });
   fireEvent.click(within(row).getByRole('button', { name: 'Delete' }));
   const remove = screen.getByRole('dialog', { name: 'Delete experiment' });
   fireEvent.click(within(remove).getByRole('button', { name: 'Delete experiment' }));
@@ -362,4 +363,39 @@ test.each([
 ])('F-025 / REQ-018 offers recovery from %s', async (path, heading) => {
   setup({ path });
   expect(await screen.findByRole('heading', { name: heading })).toBeTruthy();
+});
+
+test('F-034 keeps exclusions independent and clears them for dataset changes and promoted targets', async () => {
+  setup({ initial: [first, second] });
+  await createDraft('Experiment 1');
+  await chooseData(first, 'quantity', 'regression');
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Use region as a feature' }));
+  expect(screen.getByText('1 selected features · 1 excluded')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
+  expect((await screen.findByRole('checkbox', { name: 'Use region as a feature' })).checked).toBe(false);
+  chooseColumn(screen.getByRole('combobox', { name: 'Target column' }), 'region');
+  expect(screen.queryByRole('checkbox', { name: 'Use region as a feature' })).toBeNull();
+  expect(screen.getByRole('checkbox', { name: 'Use quantity as a feature' }).checked).toBe(true);
+  fireEvent.click(screen.getByRole('link', { name: 'Experiment 1 Draft', exact: true }));
+  expect((await screen.findByRole('checkbox', { name: 'Use region as a feature' })).checked).toBe(false);
+  fireEvent.change(screen.getByLabelText('Dataset'), { target: { value: second.dataset_id } });
+  expect((await screen.findByRole('checkbox', { name: 'Use quantity as a feature' })).checked).toBe(true);
+  expect(screen.getByText('2 selected features · 0 excluded')).toBeTruthy();
+});
+
+test('F-028 rejects case-insensitive collisions and generates unique repeated copies', async () => {
+  setup();
+  await createDraft('Experiment 1');
+  await createDraft('Experiment 2');
+  fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Experiment name' }), { target: { value: 'experiment 1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save name' }));
+  expect(await screen.findByText('An experiment already uses this name. Choose a different name.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByRole('heading', { name: 'Experiment 2' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
+  await screen.findByRole('heading', { name: 'Experiment 2 (Copy)' });
+  fireEvent.click(screen.getByRole('link', { name: 'Experiment 2 Draft' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
+  expect(await screen.findByRole('heading', { name: 'Experiment 2 (Copy 2)' })).toBeTruthy();
 });

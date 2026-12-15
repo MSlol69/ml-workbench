@@ -58,22 +58,26 @@ export default function Sidebar({
           </button>
           {experiments.length > 0 && (
             <ul className="sidebar-experiments" aria-label="Experiment drafts">
-              {experiments.map(({ id, name }) => (
+              {experiments.map(({ id, name, execution, submitting }) => {
+                // A server-owned run can change status while this sidebar remains mounted.
+                const status = submitting ? "Submitting" : execution ? execution.status[0].toUpperCase() + execution.status.slice(1) : "Draft";
+                return (
                 <li key={id}>
                   <Link
                     className="sidebar-link sidebar-experiment"
                     to={`/experiments/${id}/data`}
                     aria-current={id === activeExperimentId ? 'page' : undefined}
-                    aria-label={`${name} Draft`}
+                    aria-label={`${name} ${status}`}
                     title={name}
                     onClick={onNavigate}
                   >
                     <span className="sidebar-icon" aria-hidden="true">◇</span>
                     <span className="sidebar-label">{name}</span>
-                    <span className="sidebar-draft">Draft</span>
+                    <span className="sidebar-draft">{status}</span>
                   </Link>
                 </li>
-              ))}
+              );
+              })}
             </ul>
           )}
         </div>

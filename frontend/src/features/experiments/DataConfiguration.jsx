@@ -7,9 +7,10 @@ import { formatBytes, formatTimestamp } from '../datasets/format';
 import { useWorkspace } from '../../state/WorkspaceContext';
 import { ConfigurationIssues } from './ConfigurationFeedback';
 import DatasetPreview from './DatasetPreview';
+import DataAnalysis from './DataAnalysis';
 
 /** Bind the shared inventory to the editable dataset and task of one experiment. */
-export default function DataConfiguration({ experiment, issues }) {
+export default function DataConfiguration({ experiment, issues, locked }) {
   const { inventory, inventoryError, inventoryLoading, updateExperiment } = useWorkspace();
   const datasets = inventory?.datasets ?? [];
   const selected = datasets.find((dataset) => dataset.dataset_id === experiment.datasetId);
@@ -22,7 +23,7 @@ export default function DataConfiguration({ experiment, issues }) {
     const entry = datasets.find((dataset) => dataset.dataset_id === id);
     // Copy the current default once. Future inventory changes leave the draft's target intact.
     updateExperiment(experiment.id, {
-      datasetId: id, datasetName: entry?.filename ?? '', target: entry?.default_target ?? '',
+      datasetId: id, datasetName: entry?.filename ?? '', target: entry?.default_target ?? '', excludedColumns: [],
     });
   }
 
@@ -34,7 +35,7 @@ export default function DataConfiguration({ experiment, issues }) {
           <label className="field">
             Dataset
             <select value={experiment.datasetId} onChange={(event) => selectDataset(event.target.value)}
-              disabled={!inventory && inventoryLoading}>
+              disabled={locked || (!inventory && inventoryLoading)}>
               <option value="">Select a dataset</option>
               {experiment.datasetId && !selected && (
                 <option value={experiment.datasetId}>{experiment.datasetName} ({missing ? 'unavailable' : 'checking availability'})</option>
@@ -48,7 +49,7 @@ export default function DataConfiguration({ experiment, issues }) {
           </label>
           <label className="field">
             Task type
-            <select value={experiment.task} aria-invalid={taskIssues.some((issue) => issue.severity === 'error') || undefined}
+            <select value={experiment.task} disabled={locked} aria-invalid={taskIssues.some((issue) => issue.severity === 'error') || undefined}
               aria-describedby={taskIssues.length ? `${issueId}-task` : undefined}
               onChange={(event) => updateExperiment(experiment.id, { task: event.target.value })}>
               <option value="">Select a task</option>
@@ -65,7 +66,7 @@ export default function DataConfiguration({ experiment, issues }) {
       </section>
       {selected && (
         <DatasetDetails key={selected.dataset_id} id={selected.dataset_id}
-          defaultTarget={selected.default_target} experiment={experiment} issues={targetIssues} />
+          defaultTarget={selected.default_target} experiment={experiment} issues={targetIssues} locked={locked} />
       )}
     </>
   );
@@ -77,7 +78,7 @@ function MissingDataset() {
 }
 
 /** Fetch preview lazily and abort requests when switching datasets, drafts or tabs. */
-function DatasetDetails({ id, defaultTarget, experiment, issues }) {
+function DatasetDetails({ id, defaultTarget, experiment, issues, locked }) {
   const { updateExperiment, refreshInventory } = useWorkspace();
   const [dataset, setDataset] = useState(null);
   const [error, setError] = useState(null);
@@ -111,15 +112,25 @@ function DatasetDetails({ id, defaultTarget, experiment, issues }) {
   if (!dataset) return <p role="status">Loading dataset preview…</p>;
 
   const target = dataset.columns.includes(experiment.target) ? experiment.target : '';
-  const setTarget = (value) => updateExperiment(experiment.id, { target: value });
+  // A promoted target takes precedence. The previous target returns to the feature set.
+  const setTarget = (value) => updateExperiment(experiment.id, (current) => ({
+    target: value, excludedColumns: current.excludedColumns.filter((column) => column !== value),
+  }));
+  function toggleFeature(column) {
+    updateExperiment(experiment.id, (current) => ({
+      excludedColumns: current.excludedColumns.includes(column)
+        ? current.excludedColumns.filter((name) => name !== column) : [...current.excludedColumns, column],
+    }));
+  }
   return (
     <>
       <section className="panel" aria-labelledby="target-heading">
         <h2 id="target-heading">Prediction target</h2>
+        <fieldset className="plain-fieldset target-controls" disabled={locked}>
         <ColumnSelector label="Target column" columns={dataset.columns} value={target} onSelect={setTarget}
           invalid={issues.some((issue) => issue.severity === 'error')} descriptionId={issues.length ? targetIssueId : undefined} />
         <ConfigurationIssues id={targetIssueId} issues={issues} />
-        {(target || defaultTarget) && (
+        {!locked && (target || defaultTarget) && (
           <div className="page-actions">
             {target && <button className="button button-quiet" onClick={() => setTarget('')}>Clear target</button>}
             {defaultTarget && defaultTarget !== target && (
@@ -127,12 +138,15 @@ function DatasetDetails({ id, defaultTarget, experiment, issues }) {
             )}
           </div>
         )}
+        </fieldset>
       </section>
       <section className="panel preview-panel" aria-labelledby="preview-heading">
         <h2 id="preview-heading">Dataset preview</h2>
         <p className="muted">{dataset.row_count.toLocaleString()} rows · {dataset.column_count} columns · {formatBytes(dataset.original_size_bytes)} CSV</p>
-        <DatasetPreview dataset={dataset} target={target} />
+        <DatasetPreview dataset={dataset} target={target} excluded={experiment.excludedColumns} />
       </section>
+      <DataAnalysis dataset={dataset} experiment={experiment} locked={locked} onToggle={toggleFeature}
+        onBulk={(excludedColumns) => updateExperiment(experiment.id, { excludedColumns })} />
     </>
   );
 }

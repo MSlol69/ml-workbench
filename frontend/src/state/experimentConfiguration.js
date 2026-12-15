@@ -8,11 +8,13 @@ export function parameterDefaults(model) {
 }
 
 /** Serialize only editable training settings, with an explicit null for unselected data fields. */
-export function configurationBody({ datasetId, target, task, preprocessing, models }) {
+export function configurationBody({ datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed }) {
   return JSON.stringify({
     dataset_id: datasetId || null,
     target: target || null,
     task: task || null,
+    excluded_columns: excludedColumns,
+    split: { test_size: testSize, seed },
     preprocessing,
     models,
   });
@@ -42,13 +44,15 @@ export function useConfigurationOptions(enabled) {
 export function useConfigurationValidation(experiment, datasetMissing, offline, refreshVersion) {
   const [settled, setSettled] = useState(null);
   const [attempt, setAttempt] = useState(0);
-  const { datasetId, target, task, preprocessing, models } = experiment;
+  const { datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed } = experiment;
+  const invalidSplit = !Number.isFinite(testSize) || testSize <= 0 || testSize >= 1
+    || !Number.isInteger(seed) || seed < 0 || seed > 2 ** 32 - 1;
   const request = useMemo(() => ({
-    body: configurationBody({ datasetId, target, task, preprocessing, models }),
-  }), [datasetId, target, task, preprocessing, models, datasetMissing, offline, refreshVersion, attempt]);
+    body: configurationBody({ datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed }),
+  }), [datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed, datasetMissing, offline, refreshVersion, attempt]);
 
   useEffect(() => {
-    if (offline) return;
+    if (offline || invalidSplit) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       validateConfiguration(request.body, controller.signal).then(
@@ -64,15 +68,21 @@ export function useConfigurationValidation(experiment, datasetMissing, offline, 
       clearTimeout(timer);
       controller.abort();
     };
-  }, [request, offline]);
+  }, [request, offline, invalidSplit]);
 
   // Use object identity so even an edit followed by a revert needs its own fresh result.
   const current = !offline && settled?.request === request ? settled : null;
-  const issues = current?.issues ?? [];
+  const issues = invalidSplit ? [{
+    section: 'training', severity: 'error', code: 'invalid_split',
+    message: 'Enter a test fraction between 0 and 1 and a whole seed from 0 to 4,294,967,295.',
+  }] : (current?.issues ?? []);
   const ready = Boolean(current?.ready && datasetId && target && task && models.length && !datasetMissing
     && issues.every((issue) => issue.severity !== 'error'));
   return {
-    status: offline ? 'unavailable' : (current?.status ?? 'pending'),
+    status: offline ? 'unavailable' : (invalidSplit ? 'validated' : current?.status ?? 'pending'),
+    trainRows: current?.train_rows,
+    testRows: current?.test_rows,
+    combinations: current?.combinations,
     issues,
     ready,
     retry: () => setAttempt((previous) => previous + 1),

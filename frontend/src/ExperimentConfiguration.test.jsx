@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 import App from './App';
+import { sortResults } from './features/experiments/Results';
 
 const first = { dataset_id: '945ed59f-3f00-435a-a744-031369ca56d8', filename: 'orders.csv', default_target: 'amount',
   row_count: 12, column_count: 2, original_size_bytes: 420, estimated_memory_bytes: 720, uploaded_at: '2026-12-14T10:00:00Z' };
@@ -29,10 +30,16 @@ const catalog = {
 };
 
 /** Mount the complete routed workspace and intercept documented HTTP boundaries. */
-function setup({ validate, options } = {}) {
+function setup({ validate, options, execution, statistics, analysis } = {}) {
   const requests = [];
   let datasets = [first, second];
   vi.stubGlobal('fetch', vi.fn(async (url, request) => {
+    if (url.endsWith('/statistics') && statistics) return statistics(JSON.parse(request.body));
+    if (url.endsWith('/analysis') && analysis) return analysis(JSON.parse(request.body));
+    if (execution && (url.startsWith('/api/executions/') || url.endsWith('/executions') && url !== '/api/executions')) {
+      return execution(url, request);
+    }
+    if (url === '/api/executions') return Response.json([]);
     if (url === '/api/health') return Response.json({ status: 'ok' });
     if (url === '/api/options') return options ? options() : Response.json(catalog);
     if (url === '/api/datasets') return Response.json({
@@ -130,7 +137,7 @@ test('F-006 / REQ-004 and REQ-005 edits independent candidates, preserves them a
   expect(screen.getAllByLabelText('Maximum depth')[0].value).toBe('4');
 
   fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
-  expect(await screen.findByRole('heading', { name: 'Experiment 1 copy' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Experiment 1 (Copy)' })).toBeTruthy();
   tab('Models');
   fireEvent.click(screen.getAllByRole('button', { name: 'Restore parameter defaults' })[0]);
   fireEvent.click(screen.getAllByRole('button', { name: 'Remove model candidate' })[1]);
@@ -278,4 +285,118 @@ test('F-006 / REQ-017 and REQ-018 dataset deletion preserves configured candidat
   expect((await screen.findByLabelText('Numerical scaling')).value).toBe('StandardScaler');
   tab('Models');
   expect(screen.getByLabelText('Candidate name').value).toBe('Decision tree regressor');
+});
+
+test('F-029 reveals hidden missing selections in Training and keeps submission disabled', async () => {
+  setup({ validate: () => Response.json({
+    ready: false, issues: [{ severity: 'error', section: 'data', code: 'target_required', message: 'Select a target column.' }],
+  }) });
+  fireEvent.click(screen.getAllByRole('button', { name: 'New Experiment' })[0]);
+  expect(await screen.findByText('Configure your experiment')).toBeTruthy();
+  expect(screen.queryByText('Select a target column.')).toBeNull();
+  tab('Training');
+  expect(screen.getByText('Select a target column.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Start training' }).disabled).toBe(true);
+});
+
+test('F-007 polls real candidate progress across routes and locks the submitted split', async () => {
+  const submitted = [];
+  let runs = 0;
+  let running;
+  const completion = Promise.withResolvers();
+  setup({
+    validate: (body) => Response.json({
+      ready: Boolean(body.models.length), issues: [], combinations: body.models.length, train_rows: 9, test_rows: 3,
+    }),
+    execution: (url, request) => {
+      if (request.method === 'POST') {
+        const input = JSON.parse(request.body);
+        submitted.push(input);
+        running = {
+          execution_id: input.execution_id, experiment_id: url.split('/')[3], name: input.name,
+          status: 'running', total: 1, completed: 0, failed: 0, successful: 0, elapsed: 0.1,
+          current: { model_name: 'Decision tree regressor', preprocessing_name: 'Raw input' },
+          snapshot: {
+            configuration: input.configuration, filename: 'orders.csv', dataset_rows: 12, features: [{ name: 'region' }],
+            train_rows: 9, test_rows: 3, created_at: '2026-12-15T10:00:00Z', resolved_models: [],
+          },
+          results: [],
+        };
+        return Response.json(running, { status: 202 });
+      }
+      runs += 1;
+      if (runs === 1) return Promise.reject(new Error('offline'));
+      return completion.promise;
+    },
+  });
+  await openDraft();
+  await addTree();
+  tab('Training');
+  fireEvent.change(screen.getByLabelText('Test fraction'), { target: { value: '0.25' } });
+  fireEvent.change(screen.getByLabelText('Split seed'), { target: { value: '7' } });
+  const start = screen.getByRole('button', { name: 'Start training' });
+  await waitFor(() => expect(start.disabled).toBe(false));
+  fireEvent.click(start);
+  fireEvent.click(start);
+  expect(await screen.findByText(/0 \/ 1 completed/)).toBeTruthy();
+  expect(submitted).toHaveLength(1);
+  expect(submitted[0].configuration.split).toEqual({ test_size: .25, seed: 7 });
+  expect(screen.getByLabelText('Test fraction').matches(':disabled')).toBe(true);
+  expect(await screen.findByText(/Progress is temporarily unavailable/)).toBeTruthy();
+  tab('Data');
+  await waitFor(() => expect(runs).toBeGreaterThan(1), { timeout: 2500 });
+  const model = submitted[0].configuration.models[0];
+  await act(async () => completion.resolve(Response.json({
+    ...running, status: 'completed', successful: 1, completed: 1, current: null,
+    results: [{ result_id: 'stable-result', model_id: model.id, model_name: model.name, preprocessing_name: 'Raw input',
+      duration: .1, metrics: { mean_absolute_error: 1, root_mean_squared_error: 1, r2_score: null } }],
+  })));
+  tab('Results');
+  expect(await screen.findByRole('heading', { name: 'Execution results' })).toBeTruthy();
+  expect(screen.getByLabelText('Inspect candidate').value).toBe('stable-result');
+  fireEvent.click(screen.getByRole('button', { name: 'Duplicate & Edit' }));
+  expect(await screen.findByRole('heading', { name: 'Experiment 1 (Copy)' })).toBeTruthy();
+  tab('Training');
+  expect(screen.getByLabelText('Test fraction').matches(':disabled')).toBe(false);
+  expect(screen.getByLabelText('Test fraction').value).toBe('0.25');
+});
+
+test('F-038 distinguishes analysis loading, success, empty and request errors', async () => {
+  const pending = Promise.withResolvers();
+  let requests = 0;
+  setup({
+    statistics: (body) => Response.json({ scope: body.scope, rows: 9, columns: [
+      { name: 'amount', dtype: 'float64', kind: 'numerical', observations: 9, missing: 0, missing_percentage: 0, unique: 8, nonfinite: 0 },
+      { name: 'region', dtype: 'int64', kind: 'numerical', observations: 9, missing: 0, missing_percentage: 0, unique: 2, nonfinite: 0 },
+    ] }),
+    analysis: () => {
+      requests += 1;
+      if (requests === 1) return pending.promise;
+      if (requests === 2) return Response.json({ detail: 'Analysis is busy.' }, { status: 429 });
+      return Response.json({ result: { observations: 0, message: null, points: [], box: [], correlations: [], frequencies: [] } });
+    },
+  });
+  await openDraft();
+  expect((await screen.findByLabelText('Analysis scope')).value).toBe('training');
+  fireEvent.change(await screen.findByLabelText('Analysis'), { target: { value: 'scatter' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Run analysis' }));
+  expect(screen.getByText('Calculating analysis…')).toBeTruthy();
+  await act(async () => pending.resolve(Response.json({ result: {
+    observations: 9, points: [[1, 2]], sampled: true, correlations: [], frequencies: [], box: [],
+  } })));
+  expect(await screen.findByText('Showing 1 of 9 observations (sampled).')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Run analysis' }));
+  expect(await screen.findByText('Analysis is busy.')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Run analysis' }));
+  expect(await screen.findByText('No paired finite values are available.')).toBeTruthy();
+});
+
+test('F-007 metric ordering keeps R² nulls last and result identities stable', () => {
+  const high = { result_id: 'a', metrics: { r2_score: .7, mean_absolute_error: 5 } };
+  const low = { result_id: 'b', metrics: { r2_score: -.4, mean_absolute_error: 2 } };
+  const missing = { result_id: 'c', metrics: { r2_score: null, mean_absolute_error: 3 } };
+  const records = [missing, low, high];
+  expect(sortResults(records, 'r2_score').map((item) => item.result_id)).toEqual(['a', 'b', 'c']);
+  expect(sortResults(records, 'mean_absolute_error').map((item) => item.result_id)).toEqual(['b', 'c', 'a']);
+  expect(records.map((item) => item.result_id)).toEqual(['c', 'b', 'a']);
 });

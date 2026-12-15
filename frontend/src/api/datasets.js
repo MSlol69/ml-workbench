@@ -30,8 +30,10 @@ export function uploadDataset(file) {
 }
 
 /** Delete a resident dataset by stable ID. A successful response has no body. */
-export function deleteDataset(id) {
-  return request(`${endpoint}/${encodeURIComponent(id)}`, { method: 'DELETE' }, 204,
+export function deleteDataset(id, confirmed = []) {
+  const confirmation = new URLSearchParams(confirmed.map((execution) => ['confirm_execution', execution]));
+  const query = confirmed.length ? `?${confirmation}` : '';
+  return request(`${endpoint}/${encodeURIComponent(id)}${query}`, { method: 'DELETE' }, 204,
     null, 'Could not delete the dataset.');
 }
 
