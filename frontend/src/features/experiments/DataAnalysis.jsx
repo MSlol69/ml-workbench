@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 
 import { fetchAnalysis, fetchStatistics } from '../../api/experiments';
+import Disclosure from '../../components/Disclosure';
+import MultiColumnSelector from '../../components/MultiColumnSelector';
 import { BarChart, BoxPlot, Matrix, ScatterPlot } from '../charts/Plots';
 import ColumnStatistics from './ColumnStatistics';
 
@@ -47,12 +49,10 @@ export default function DataAnalysis({ dataset, experiment, locked, onToggle, on
   const featureCount = dataset.columns.length - excluded.length - Number(Boolean(experiment.target));
   return (
     <>
-      <section className="panel analysis-panel" aria-labelledby="statistics-heading">
+      <Disclosure className="panel" id="column-statistics" title="Column statistics"
+        summary={<><span>{featureCount} selected features · {excluded.length} excluded</span>
+          {settled?.error && <span className="disclosure-error"> · Error</span>}</>}>
         <div className="section-heading">
-          <div>
-            <h2 id="statistics-heading">Column statistics</h2>
-            <p className="muted">{featureCount} selected features · {excluded.length} excluded</p>
-          </div>
           <label className="field">Analysis scope
             <select value={scope} onChange={(event) => setChosenScope(event.target.value)}>
               <option value="full">Full dataset</option>
@@ -80,7 +80,7 @@ export default function DataAnalysis({ dataset, experiment, locked, onToggle, on
         </div>}
         <ColumnStatistics columns={dataset.columns} target={experiment.target} selections={excluded}
           statistics={columns} onToggle={onToggle} locked={locked} />
-      </section>
+      </Disclosure>
       {columns && <Exploration key={`${body}:${experiment.target}:${experiment.task}`}
         datasetId={dataset.dataset_id} scope={body} numeric={numeric} categorical={categorical}
         maxColumns={settled.value.max_analysis_columns ?? 20}
@@ -93,13 +93,14 @@ export default function DataAnalysis({ dataset, experiment, locked, onToggle, on
 function Exploration({ datasetId, scope, numeric, categorical, target, task, maxColumns }) {
   const [method, setMethod] = useState('correlation');
   const [coefficient, setCoefficient] = useState('pearson');
-  const [picked, setPicked] = useState([]);
+  // Null means the initial suggestion. An empty array is the user's explicit choice.
+  const [picked, setPicked] = useState(null);
   const [submission, setSubmission] = useState(null);
   const [outcome, setOutcome] = useState(null);
   const correlation = method.includes('correlation');
   const multi = correlation;
   const options = method === 'categories' ? categorical : numeric.filter((name) => method !== 'target_correlation' || name !== target);
-  const values = picked.length ? picked : options.slice(0, method === 'correlation' ? Math.min(5, maxColumns) : method === 'scatter' ? 2 : 1);
+  const values = picked ?? options.slice(0, method === 'correlation' ? Math.min(5, maxColumns) : method === 'scatter' ? 2 : 1);
   const columns = method === 'classes' ? [] : values.filter(Boolean);
   const exceedsLimit = columns.length > maxColumns;
   const canAnalyze = method === 'classes' ? Boolean(target && task === 'classification')
@@ -123,13 +124,13 @@ function Exploration({ datasetId, scope, numeric, categorical, target, task, max
 
   const shown = submission && outcome?.submission === submission ? outcome : null;
   return (
-    <section className="panel analysis-panel" aria-labelledby="exploration-heading">
-      <h2 id="exploration-heading">Explore relationships and distributions</h2>
+    <Disclosure className="panel" id="exploration" title="Explore relationships and distributions"
+      summary={`${analyses[method]}${shown?.value ? ' · Result available' : shown?.error ? ' · Error' : ''}`}>
       <div className="form-grid">
         <label className="field">Analysis
           <select value={method} onChange={(event) => {
             edit(setMethod, event.target.value);
-            setPicked([]);
+            setPicked(null);
           }}>{Object.entries(analyses).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select>
         </label>
         {correlation && <label className="field">Coefficient
@@ -137,14 +138,7 @@ function Exploration({ datasetId, scope, numeric, categorical, target, task, max
             <option value="pearson">Pearson</option><option value="spearman">Spearman</option>
           </select>
         </label>}
-        {method !== 'classes' && (multi ? (
-          <fieldset className="analysis-columns">
-            <legend>Numeric columns</legend>
-            {options.map((name) => <label key={name}><input type="checkbox" checked={values.includes(name)}
-              onChange={() => edit(setPicked, values.includes(name) ? values.filter((value) => value !== name).concat('')
-                : [...values.filter(Boolean), name])} />{name}</label>)}
-          </fieldset>
-        ) : Array.from({ length: method === 'scatter' ? 2 : 1 }, (_, index) => (
+        {method !== 'classes' && !multi && Array.from({ length: method === 'scatter' ? 2 : 1 }, (_, index) => (
           <label className="field" key={index}>{method === 'scatter' ? `${index ? 'Y' : 'X'} column` : 'Column'}
             <select value={values[index] ?? ''} onChange={(event) => {
               const next = [...values];
@@ -155,8 +149,10 @@ function Exploration({ datasetId, scope, numeric, categorical, target, task, max
               {options.map((name) => <option key={name}>{name}</option>)}
             </select>
           </label>
-        )))}
+        ))}
       </div>
+      {multi && <MultiColumnSelector key={method} names={options} values={values} limit={maxColumns}
+        onChange={(selection) => edit(setPicked, selection)} />}
       {!canAnalyze && <p className="empty-state">{method === 'classes' ? 'Select a classification target first.'
         : exceedsLimit ? `Select at most ${maxColumns} columns for this analysis.`
           : 'Choose the required number of distinct columns for this analysis.'}</p>}
@@ -167,7 +163,7 @@ function Exploration({ datasetId, scope, numeric, categorical, target, task, max
       {submission && !shown && <p role="status">Calculating analysis…</p>}
       {shown?.error && <p className="notice notice-error" role="alert">{shown.error}</p>}
       {shown?.value && <AnalysisPlot result={shown.value.result} settings={submission} />}
-    </section>
+    </Disclosure>
   );
 }
 
@@ -179,7 +175,7 @@ function AnalysisPlot({ result, settings }) {
   return (
     <div className="page-stack">
       {message && <p className="notice notice-warning">{message}</p>}
-      {correlations.length > 0 && <Matrix title={`${title} · ${coefficient}`} rows={columns}
+      {correlations.length > 0 && <Matrix title={`${title} · ${coefficient}`} rows={columns} correlation
         columns={method === 'target_correlation' ? [target] : columns}
         legend="−1 negative · +1 positive · — unavailable. n = valid pairs."
         cell={(row, col) => {

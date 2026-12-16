@@ -81,6 +81,15 @@ These describe the first upload slice. F-025 supersedes its single-dataset brows
 | NFR-007 | Portfolio readiness | README includes truthful status, architecture, reproducible setup, screenshots/demo data and a tested walkthrough when available. CI checks the applicable suites. |
 | NFR-008 | Maintainability and transparency | Follow AGENTS.md: capture ideas, use stable IDs, keep docs current, report measured per-file changes, tests and limitations, and preserve human control of Git and major decisions. |
 
+### F-036 interface redesign acceptance criteria
+
+- The local analytical workspace has a shared visual system covering typography, spacing, surfaces, focus, semantic status, controls, tables and charts. Its local skill and design guide document how to extend it without new runtime dependencies.
+- The shell, experiment context and navigation make the current location, workflow stage and lock state clear. The inventory and overview foreground actionable datasets and experiments, with compact upload and storage controls.
+- Data brings the dataset, task and target together while keeping preview, feature statistics and exploration distinct. Candidate editors remain identifiable at their supported limits, preserve draft values and disclose active search settings and validation.
+- Training separates split and validation configuration, execution workload and scores. The final-test warning and explicit lock confirmation remain prominent. Results leads with held-out performance, then comparison and selected-candidate details, with trusted pipeline export as the primary download.
+- Charts use meaningful scales and text labels, including a zero-centered diverging correlation palette. Tables preserve actual values, readable headings and local overflow. Classification and regression retain their existing analysis, validation, execution and export contracts.
+- Verify representative states in the rendered browser, correct observed defects, and exercise desktop, tablet, mobile, 200% zoom, keyboard focus, dialogs and table overflow. Target WCAG 2.2 AA and record test results and any verification gaps. Portfolio publication remains part of F-009.
+
 ## Post-MVP scope
 
 | ID | Requirement | Acceptance criteria |
@@ -90,6 +99,15 @@ These describe the first upload slice. F-025 supersedes its single-dataset brows
 | REQ-016 | Experiment history | Persist experiment settings/results with appropriate ownership, retention and deletion; retrieve them without rerunning training. MySQL is the planned candidate, not an MVP dependency. |
 | REQ-021 | Explicit final testing | Only accept Test for the latest matching trained execution. Lock the experiment when Test is accepted, score existing pipelines on the reserved samples, and publish final results separately. |
 | REQ-022 | Training workload and validation curves | Show bounded planned fits before dispatch. Plot scored grid slices with effective parameters, the original metric units, fold variability and unavailable combinations. |
+
+### Second interface redesign acceptance criteria
+
+- **F-030 (REQ-017, NFR-004).** Center the default target and its edit action on the same axis. Preserve wrapping for long exact names and an accessible inventory scroll region.
+- **F-040 (REQ-020, NFR-004).** List eligible exact column names in a bounded, searchable checkbox list. Bulk actions affect every eligible column regardless of the filter. Explain when the analysis limit prevents selecting all and accept a manually chosen subset. An explicitly empty selection stays empty.
+- **F-064 (REQ-007, NFR-004).** Associate warning details with their settings. Closed editors show counts and blocking details. Other tabs offer links to affected sections. Disclosures preserve controls and results while open or closed and preserve expansion across experiment tabs.
+- **F-065 (REQ-015, REQ-022).** Edit ordered unique manual search values or generate a bounded numerical range with an inclusive start, exclusive stop and signed nonzero step. Display effective values and per-model Cartesian combinations. Keep separate mode settings, share explicit None, and block enabled empty or invalid searches. Disabled search uses the fixed value. The backend validates explicit values and the experiment workload.
+- **F-066 (REQ-012, REQ-021).** Training and Results offer a shared final-evaluation action, lock confirmation, pending/retry feedback and stale-execution protection. Show availability for partially trained candidates and keep submission singular across routes.
+- **F-067 (NFR-004).** Apply Graphite, Slate or Neutral immediately and persist the choice locally. Unavailable or invalid preferences fall back to Graphite. Share components, analytical scales and semantic feedback across themes. Inspect the experiment header, entire workflow and representative responsive and keyboard states.
 
 ### F-012 and F-013 acceptance criteria
 

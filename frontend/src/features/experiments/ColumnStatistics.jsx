@@ -13,7 +13,7 @@ export default function ColumnStatistics({ columns, selections, target, locked, 
     <div className="table-scroll statistics-scroll" tabIndex={0} role="region" aria-label="Column statistics and roles">
       <table className="data-table statistics-table">
         <thead><tr>
-          {['Column', 'Role', 'Type', 'Samples', 'Missing', 'Unique', 'Non-finite', 'Distribution'].map((name) => (
+          {['Column', 'Type', 'Samples', 'Missing', 'Unique', 'Non-finite', 'Distribution', 'Role'].map((name) => (
             <th key={name} scope="col">{name}</th>
           ))}
         </tr></thead>
@@ -23,6 +23,11 @@ export default function ColumnStatistics({ columns, selections, target, locked, 
           return (
             <tr key={column} data-column-role={role.toLowerCase()}>
               <th scope="row">{column}</th>
+              <td>{row?.dtype ?? '—'}</td>
+              <td>{row?.observations ?? '—'}</td>
+              <td>{row?.missing === 0 ? '0' : row ? `${row.missing} (${displayNumber(row.missing_percentage)}%)` : '—'}</td>
+              <td>{row?.unique ?? '—'}</td><td>{row?.nonfinite ?? '—'}</td>
+              <td><Distribution row={row} /></td>
               <td><span className="role-label">{role}</span>
                 {role !== 'Target' && !locked && (
                   <label className="feature-toggle">
@@ -31,11 +36,6 @@ export default function ColumnStatistics({ columns, selections, target, locked, 
                   </label>
                 )}
               </td>
-              <td>{row?.dtype ?? '—'}</td>
-              <td>{row?.observations ?? '—'}</td>
-              <td>{row ? `${row.missing} (${displayNumber(row.missing_percentage)}%)` : '—'}</td>
-              <td>{row?.unique ?? '—'}</td><td>{row?.nonfinite ?? '—'}</td>
-              <td><Distribution row={row} /></td>
             </tr>
           );
         })}</tbody>

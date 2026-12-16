@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import Disclosure from '../../components/Disclosure';
 import { displayNumber } from '../charts/Plots';
 import { lowerIsBetterMetrics, metricsByTask } from '../../state/experimentConfiguration';
 import ValidationCurve, { formatScore } from './ValidationCurve';
@@ -42,13 +43,11 @@ export default function TrainingResults({ run }) {
     return sign * (first - second);
   });
   return (
-    <section className="panel page-stack">
-      <header>
-        <h2>{cv ? 'Cross-validation results' : 'Training results'}</h2>
-        <p className="muted">{cv ? 'Fold scores from the training partition, with mean and standard deviation.'
-          : 'Metrics measured on the training samples. Validation scores require cross-validation.'}</p>
-      </header>
-      <label className="field">Training comparison metric
+    <Disclosure className="panel" id="training-scores" title={cv ? 'Cross-validation results' : 'Training results'}
+      summary={`${records.length} candidates · ${records.filter((item) => item.failure).length} failed`}>
+      <p className="muted">{cv ? 'Fold scores from the training partition, with mean and standard deviation.'
+        : 'Metrics measured on the training samples. Validation scores require cross-validation.'}</p>
+      <label className="field compact-field">Training comparison metric
         <select value={metric} onChange={(event) => {
           setMetric(event.target.value);
           setSort(null);
@@ -81,7 +80,7 @@ export default function TrainingResults({ run }) {
           </tr>)}</tbody>
         </table>
       </div>
-      <label className="field">Inspect training candidate
+      <label className="field compact-field">Inspect training candidate
         <select value={selected.result_id} onChange={(event) => setCandidate(event.target.value)}>
           {records.map((item) => <option key={item.result_id} value={item.result_id}>
             {item.model_name} · {item.preprocessing_name}{item.failure ? ' (failed)' : ''}
@@ -90,7 +89,7 @@ export default function TrainingResults({ run }) {
       </label>
       <TrainingCandidate key={selected.result_id} candidate={selected} labels={labels}
         search={configuration.models.find((model) => model.id === selected.model_id)?.search_space} />
-    </section>
+    </Disclosure>
   );
 }
 
@@ -133,10 +132,10 @@ function TrainingCandidate({ candidate, labels, search }) {
           </div>)}
         </dl>
       </details>}
-      {searchEntries.length > 0 && <p className="muted">
-        {combinations.length} evaluated combinations · {combinations.filter((item) => item.failed).length} failed
-      </p>}
-      {combinations.length > 0 && <ValidationCurve candidate={candidate} labels={labels} />}
+      {combinations.length > 0 && <Disclosure id={`grid-scores-${candidate.result_id}`} title="Grid Search details"
+        summary={`${combinations.length} evaluated combinations · ${combinations.filter((item) => item.failed).length} failed`}>
+        <ValidationCurve candidate={candidate} labels={labels} />
+      </Disclosure>}
     </article>
   );
 }

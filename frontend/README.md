@@ -14,6 +14,8 @@
 - [DataAnalysis](src/features/experiments/DataAnalysis.jsx) requests descriptive statistics and a selected visualization. Request identity and abort signals keep superseded responses from changing the current display.
 - [Training](src/features/experiments/Training.jsx) renders preflight and progress. The [execution monitor](src/state/executionMonitor.js) stays mounted outside the route and reuses the same submission ID after a lost response.
 - [Results](src/features/experiments/Results.jsx) selects candidates by stable result ID and reads the actual settings from the snapshot. [Plots](src/features/charts/Plots.jsx) renders backend aggregates and bounded data in responsive SVG and HTML.
+- [FinalEvaluation](src/features/experiments/FinalEvaluation.jsx) shares the confirmation and monitor command between Training and Results. [GridEditor](src/features/experiments/GridEditor.jsx) retains draft entry settings and uses [bounded decimal range generation](src/state/gridSearch.js) for effective API values.
+- [Disclosure](src/components/Disclosure.jsx) preserves mounted content on collapse and remembers expansion above the experiment tabs. [Appearance](src/state/appearance.js) sets one root theme attribute and remembers only the palette ID in local storage.
 - [Experiment API](src/api/experiments.js) contains the execution, lifecycle and analysis requests. [Experiment styles](src/styles/experiments.css) applies the shared theme tokens to panels, charts and locally scrolling tables.
 
 ## npm files

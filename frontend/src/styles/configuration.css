@@ -1,12 +1,53 @@
 /* Keep editing controls usable on narrow screens while allowing short fields to share space. */
 .candidate-card {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-2);
   min-inline-size: 0;
-  padding: var(--space-4);
-  border: var(--stroke) solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-alt);
+  border-block-start: var(--stroke) solid var(--border);
+}
+
+.candidate-editor > summary {
+  padding: var(--space-3);
+  min-block-size: var(--target-size);
+}
+
+.candidate-editor[open] > summary {
+  background: var(--accent-soft);
+}
+
+.candidate-editor > summary strong {
+  font-size: var(--font-subsection);
+  margin-inline-end: var(--space-3);
+}
+
+.candidate-editor > summary span {
+  font-size: var(--font-small);
+}
+
+.candidate-editor .muted {
+  overflow-wrap: anywhere;
+}
+
+.issue-count {
+  margin-inline-end: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--warning);
+  background: var(--warning-soft);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.issue-count[data-severity="error"] {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
+
+.candidate-body {
+  display: grid;
+  min-inline-size: 0;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
 }
 
 .candidate-heading,
@@ -75,6 +116,15 @@
   font-size: var(--font-small);
 }
 
+/* Bound the estimator picker to its own content instead of stretching it across the editor. */
+.model-picker {
+  justify-content: start;
+}
+
+.model-picker > .field {
+  flex: 0 1 24rem;
+}
+
 /* Icons and visible severity words reinforce the shared status colors. */
 .tab-check {
   display: inline-block;
@@ -88,6 +138,16 @@
 
 .configuration-readiness {
   align-items: center;
+}
+
+.validation-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-small);
 }
 
 .configuration-issues {
@@ -110,18 +170,101 @@
 .configuration-issues [data-severity="error"],
 .configuration-notice[data-severity="error"] { color: var(--danger); background: var(--danger-soft); }
 .configuration-issues [data-severity="warning"] { color: var(--warning); background: var(--warning-soft); }
-/* Let search controls wrap inside model cards on narrow screens. */
-.grid-editor > summary, .grid-values > legend {
+/* Keep one entry control per searched parameter and wrap the configured values. */
+.grid-editor > summary, .search-parameter > legend {
   font-weight: 600;
 }
 
-.grid-editor > .candidate-grid, .grid-value {
-  margin-block: var(--space-3);
+.grid-editor {
+  padding-block-start: var(--space-2);
+  border-block-start: var(--stroke) solid var(--border);
 }
 
-.grid-values {
+.grid-editor > summary {
+  min-block-size: var(--target-size);
+  padding-block: var(--space-2);
+  cursor: pointer;
+}
+
+.grid-editor-content, .search-parameter, .search-parameters {
   display: grid;
-  align-content: start;
-  justify-items: start;
-  min-width: 0;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.search-parameters {
+  gap: var(--space-4);
+}
+
+.search-parameter.plain-fieldset {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: var(--stroke) solid var(--border);
+  background: var(--surface);
+}
+
+.search-parameter:not(:has(> label:first-of-type input:checked)) {
+  background: transparent;
+}
+
+.search-parameter > legend {
+  padding-inline: var(--space-1);
+}
+
+.search-mode {
+  inline-size: min(100%, 18rem);
+}
+
+.search-entry {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.search-entry .field {
+  flex: 0 1 16rem;
+}
+
+.range-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-3);
+  max-inline-size: 38rem;
+}
+
+.value-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.value-token {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-2);
+  min-block-size: 2rem;
+  max-inline-size: 100%;
+  border: var(--stroke) solid var(--border);
+  background: var(--surface-alt);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.value-token button {
+  min-inline-size: 1.5rem;
+  min-block-size: 1.5rem;
+  padding: 0 var(--space-1);
+  border: none;
+  color: var(--accent-hover);
+  background: transparent;
+  cursor: pointer;
+}
+
+.value-token button:hover {
+  background: var(--accent-soft);
 }

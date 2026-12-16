@@ -49,7 +49,7 @@ Unknown routes and draft IDs offer a route back into the workspace. Section link
 
 ## Visual and responsive conventions
 
-Use the system font stack with locally available Inter, navy navigation, a light neutral canvas, white work surfaces and blue actions. Apply shared success, warning and error tokens so color reinforces visible or accessible status text. Focus outlines have separate tokens for light and dark surfaces.
+Use the system font stack and the Graphite, Slate and Neutral palettes described in the [design system](design/design-system.md). Shared success, warning and error tokens reinforce visible or accessible status text. Navigation and interactive content have separate focus tokens. Settings applies a selected palette immediately and stores its ID locally.
 
 Theme tokens live in `theme.css`. Use `rem` for space, radii, controls and content-driven breakpoints. CSS Grid gives the shell a bounded sidebar and a content track that can shrink. Flexible grid columns and wrapping actions keep controls usable at larger text sizes. At `46rem` the sidebar becomes a native modal drawer. The desktop rail has expanded and compact modes. The drawer uses native focus containment and Escape handling. The sole media-query listener dismisses an open drawer when the layout returns to desktop. Wide tables have keyboard-focusable scrolling containers and the section links stay usable in a horizontal strip.
 
@@ -115,8 +115,8 @@ Running and completed experiments lock training settings. Duplicate & Edit copie
 
 ## Model selection and final evaluation (F-012 and F-013)
 
-Training owns the validation strategy, split settings, server-calculated workload, sortable training and validation results, grid summaries and validation curves. Model cards own fixed parameter values and independently editable search lists. A candidate's search list is copied with the draft and preserved separately from effective fitted parameters.
+Training owns the validation strategy, split settings, server-calculated workload, sortable training and validation results, grid summaries and validation curves. Model cards own fixed parameter values and compact ordered search lists. Numerical parameters offer an inclusive start, exclusive stop and signed step. The preview checks the range size before generating values and rounds only when converting exact decimal results to JSON numbers. Enabled grids need at least one valid value. None is a separate choice shared by both methods. In memory, duplication preserves each method's settings. Snapshots and exports describe the effective values.
 
-A training snapshot stays identifiable after edits. The Test action is available when it matches the current draft and has successful fits. Confirmation describes the final test partition and permanent lock. Pending and completed final testing use the authoritative execution status, including after reload. Results displays only final test evaluation and related exports.
+A training snapshot stays identifiable after edits. Training and Results offer the same final evaluation when the snapshot matches the current draft and has successful fits. Confirmation describes the reserved test partition and experiment lock. Pending and completed final testing use the authoritative execution status, including after reload. Completed Results displays final test metrics and related exports.
 
 Validation curves read existing fold means and standard deviations. A multidimensional grid is filtered at all other values from the best combination, and unavailable points remain gaps. Numerical axes preserve value spacing. Categorical and nullable values use discrete positions. A difference between training and validation curves is evidence to inspect in context.

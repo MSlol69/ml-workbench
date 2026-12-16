@@ -1,20 +1,103 @@
 /* Keep forms and meters compact, with the upload status occupying its own row. */
 .upload-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-3);
-  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
 }
 
 .upload-form > p {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
 }
 
-.storage-meters,
-.experiment-summary {
+.file-picker {
+  position: relative;
+  display: inline-flex;
+}
+
+.file-picker input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.file-picker:has(input:focus-visible) .button {
+  outline: var(--focus-width) solid var(--focus);
+  outline-offset: var(--focus-width);
+}
+
+.file-picker:has(input:disabled) .button {
+  color: var(--muted);
+  background: var(--surface-alt);
+}
+
+.selected-file {
+  max-inline-size: 28ch;
+  overflow-wrap: anywhere;
+  font-size: var(--font-small);
+}
+
+.inventory-panel .data-table :is(td, th) {
+  min-inline-size: 5rem;
+}
+
+.inventory-panel .data-table tbody th {
+  min-inline-size: 12rem;
+}
+
+/* Center the name and its action together on one axis, including wrapped values. */
+.inventory-panel .data-table :is(th:nth-child(4), .inventory-target) {
+  min-inline-size: 10rem;
+  max-inline-size: 17rem;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.inventory-target .button {
+  margin-block-start: var(--space-1);
+}
+
+.inventory-filters {
+  max-inline-size: 38rem;
+}
+
+/* Keep management actions on one line and scroll the inventory locally at small widths. */
+.experiment-table .page-actions {
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+}
+
+.experiment-table .button {
+  white-space: nowrap;
+  padding-inline: var(--space-2);
+}
+
+.experiment-table :is(td, th):nth-child(2) {
+  min-inline-size: 11rem;
+  max-inline-size: 24rem;
+}
+
+.experiment-table td:nth-child(3) {
+  min-inline-size: 7rem;
+}
+
+.experiment-table :is(.task-label, time) {
+  white-space: nowrap;
+}
+
+.storage-details {
+  padding-block: var(--space-2);
+  border-block-start: var(--stroke) solid var(--border);
+  font-size: var(--font-small);
+}
+
+.storage-meters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   gap: var(--space-4);
+  max-inline-size: 44rem;
 }
 
 .storage-meters {
@@ -32,10 +115,61 @@
   font-weight: 400;
 }
 
-/* Preserve the context as a compact strip. Long text wraps within each field. */
+/* Give the experiment a distinct context area before the workflow navigation. */
+.experiment-header, .experiment-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.experiment-header {
+  display: grid;
+  gap: var(--space-5);
+  padding: clamp(var(--space-3), 2.4vw, var(--space-7));
+  background: var(--surface);
+  border-block-start: 0.25rem solid var(--accent);
+  border-block-end: var(--stroke) solid var(--border);
+}
+
+.experiment-header h1 {
+  font-size: clamp(1.8rem, 3.2vw, 2.6rem);
+}
+
+.experiment-header .page-actions {
+  gap: var(--space-1);
+}
+
+@media (min-width: 75rem) {
+  .experiment-header .page-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .experiment-header .experiment-summary {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .experiment-dataset, .experiment-target {
+    grid-column: span 2;
+  }
+}
+
 .experiment-summary {
-  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--space-3) var(--space-5);
+  padding-block-start: var(--space-4);
+  border-block-start: var(--stroke) solid var(--border);
   overflow-wrap: anywhere;
+  font-size: var(--font-small);
+}
+
+.experiment-summary > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-inline-size: 0;
 }
 
 .experiment-summary dt {
@@ -51,36 +185,65 @@
   text-transform: capitalize;
 }
 
-/* Keep tab navigation in one independently scrollable line on narrow screens. */
+/* Wrap the workflow links on narrow screens so the active link remains visible. */
 .experiment-tabs {
   display: flex;
+  flex-wrap: wrap;
   max-inline-size: 100%;
-  overflow-x: auto;
   border-block-end: var(--stroke) solid var(--border);
+  gap: var(--space-1);
   padding: var(--space-1);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 .experiment-tabs a {
   position: relative; /* Contain the hidden status text inside the scrollable tab. */
-  flex: none;
+  min-block-size: var(--target-size);
   padding: var(--space-2) var(--space-3);
   color: var(--muted);
   text-decoration: none;
   border-block-end: 0.125rem solid transparent;
 }
 
+.experiment-tabs a:hover {
+  background: var(--surface-alt);
+}
+
+@media (max-width: 32rem) {
+  .experiment-tabs a {
+    padding-inline: var(--space-2);
+    font-size: var(--font-small);
+  }
+}
+
+/* A single sticky row on wide, tall displays leaves focus clearance below it. */
+@media (min-width: 62rem) and (min-height: 36rem) {
+  .experiment-tabs {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 2;
+  }
+}
+
+.lock-status {
+  color: var(--muted);
+  font-size: var(--font-small);
+}
+
 .experiment-tabs a[aria-current='page'] {
   border-block-end-color: var(--accent);
   color: var(--accent);
-  font-weight: 600;
+  font-weight: 700;
+  background: var(--accent-soft);
 }
 
 .preview-scroll {
-  max-block-size: 27rem;
+  max-block-size: 20rem;
 }
 
 .preview-table :is(th, td) {
-  min-inline-size: 7rem;
+  min-inline-size: 6rem;
   max-inline-size: 18rem;
   white-space: pre-wrap;
 }
@@ -142,8 +305,18 @@
   gap: var(--space-4);
 }
 
-@media (max-width: 32rem) {
-  .upload-form {
-    grid-template-columns: minmax(0, 1fr);
-  }
+/* The source and target share a row only when both controls have room to reflow. */
+.data-setup {
+  display: grid;
+  align-items: start;
+  gap: 0 var(--space-5);
+  min-inline-size: 0;
+}
+
+.data-setup[data-has-target="true"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+}
+
+.data-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
 }

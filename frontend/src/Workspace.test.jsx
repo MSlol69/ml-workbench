@@ -81,7 +81,7 @@ function setup({ path = '/', initial = [], respondToUpload, respondToTarget } = 
 /** Use the native file input change instead of bypassing the upload form. */
 function submitFile(filename) {
   const file = new File(['quantity,revenue\n10,100\n'], filename, { type: 'text/csv' });
-  fireEvent.change(screen.getByLabelText('CSV file'), { target: { files: [file] } });
+  fireEvent.change(screen.getByLabelText('Choose CSV file'), { target: { files: [file] } });
   fireEvent.click(screen.getByRole('button', { name: 'Upload CSV' }));
   return file;
 }
@@ -129,7 +129,7 @@ test('F-025 / REQ-017 uploads multipart CSV and reports authoritative inventory 
 
   const file = submitFile('orders.csv');
   expect(screen.getByText('Uploading CSV…')).toBeTruthy();
-  expect(screen.getByLabelText('CSV file').disabled).toBe(true);
+  expect(screen.getByLabelText('Choose CSV file').disabled).toBe(true);
   const [, options] = fetchMock.mock.calls.find(([, request]) => request?.method === 'POST');
   expect(options.body.getAll('file')).toEqual([file]);
   expect(new Headers(options.headers).has('Content-Type')).toBe(false);
@@ -173,8 +173,12 @@ test('F-025 / REQ-018 keeps two drafts on the same CSV independent across pages 
   expect(screen.getByText('Selected: quantity')).toBeTruthy();
   fireEvent.keyDown(targetColumn, { key: 'Escape' });
   expect(targetColumn.value).toBe('quantity');
-  fireEvent.change(screen.getByLabelText('Dataset'), { target: { value: second.dataset_id } });
+  // F-036 keeps the dataset control mounted while the selected schema is loading.
+  const datasetControl = screen.getByLabelText('Dataset');
+  datasetControl.focus();
+  fireEvent.change(datasetControl, { target: { value: second.dataset_id } });
   expect((await screen.findByLabelText('Target column')).value).toBe('');
+  expect(document.activeElement).toBe(datasetControl);
   expect(screen.getByLabelText('Task type').value).toBe('classification');
   expect(screen.queryByText('Features (X)')).toBeNull();
 });

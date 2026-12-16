@@ -59,7 +59,7 @@ export default function ExperimentActions({ experiment, openAfterDelete = false 
         setDialog('rename');
       }} disabled={experiment.submitting || experiment.submissionUncertain}>Rename</button>
       <button className="button button-quiet" onClick={duplicate}>{isLocked(experiment) ? "Duplicate & Edit" : "Duplicate"}</button>
-      <button className="button button-quiet" disabled={active} onClick={() => { setError(null); setDialog('delete'); }}>Delete</button>
+      <button className="button button-quiet button-danger" disabled={active} onClick={() => { setError(null); setDialog('delete'); }}>Delete</button>
       {dialog === 'rename' && (
         <ActionDialog title="Rename experiment" onCancel={() => setDialog(null)}>
           <form className="dialog-form" onSubmit={rename}>

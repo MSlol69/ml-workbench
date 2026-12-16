@@ -131,6 +131,8 @@ def nonempty_feature_batches(feature_batches: Iterable[DataFrame]) -> Iterator[D
 
 ## Frontend comments and documentation
 
+Use the local [ML-Workbench UI design skill](.agents/skills/ml-workbench-ui/SKILL.md) when designing, implementing or reviewing frontend changes.
+
 Document all new and modified hand-maintained frontend code in English as part of the change. Write for a reader who knows programming but is learning React, Vite and browser development. Explain each file's role when its purpose is unclear, and place comments near the decisions or behavior they explain. Update the comments when that behavior changes.
 
 - **React and JavaScript:** Use short JSDoc summaries for components and exported functions whose purpose or contract needs explanation. Document parameters, return values and failure behavior where useful. Explain state transitions, effects, cleanup, API requests and response handling where they occur.

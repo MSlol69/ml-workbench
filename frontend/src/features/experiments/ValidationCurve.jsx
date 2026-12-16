@@ -47,7 +47,12 @@ export default function ValidationCurve({ candidate, labels }) {
       <p className="muted">{labels[metric] ?? metric} · {lowerIsBetterMetrics.has(metric) ? 'Lower is better.' : 'Higher is better.'}
         {selectionMetric && ` Selected by ${labels[selectionMetric] ?? selectionMetric}.`}
       </p>
-      <p className="muted">Training (dashed) and validation (solid), mean ± one standard deviation. The vertical highlight marks the selected value.</p>
+      <ul className="curve-legend" aria-label="Score series">
+        <li className="curve-legend-train">Training</li>
+        <li className="curve-legend-validation">Validation</li>
+        <li className="curve-legend-selected">Selected value</li>
+      </ul>
+      <p className="muted">Mean ± one standard deviation.</p>
       {/* Keep axis labels legible while containing horizontal scroll inside the figure. */}
       <div className="validation-plot-scroll" tabIndex={0} role="region" aria-label="Validation curve chart">
         <CurvePlot points={points} numeric={numeric} parameter={parameter} label={labels[metric] ?? metric} />

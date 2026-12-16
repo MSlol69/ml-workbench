@@ -1,35 +1,43 @@
 /* Global tokens keep colors, spacing and interaction sizes consistent across features. */
 :root {
-  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.5;
   font-weight: 400;
-  color: #17243b;
-  background-color: #f3f5f9;
+  color: var(--ink);
+  background-color: var(--canvas);
 
-  --canvas: #f3f5f9;
+  --canvas: #f6f7f6;
   --surface: #fff;
-  --surface-alt: #f8fafc;
-  --ink: #17243b;
-  --muted: #52617a;
-  --border: #d7dfeb;
-  --control-border: #8c9ab0;
-  --accent: #2058bf;
-  --accent-hover: #19499d;
-  --accent-soft: #eaf1ff;
+  --surface-alt: #e9eeeb;
+  --ink: #192322;
+  --muted: #465752;
+  --border: #ccd7d1;
+  --control-border: #687b72;
+  --accent: #126256;
+  --accent-hover: #124e46;
+  --accent-soft: #deeee9;
   --success: #176345;
   --success-soft: #e5f5ec;
   --warning: #80530d;
   --warning-soft: #fff3d8;
   --danger: #a12634;
   --danger-soft: #fcecef;
-  --focus: #2672e8;
-  --nav-bg: #14213a;
-  --nav-surface: #202f4d;
-  --nav-ink: #f3f6fc;
-  --nav-muted: #aebdd6;
-  --nav-active: #c5d8ff;
-  --nav-focus: #91b6ff;
-  --nav-border: #33425f;
+  --focus: #167668;
+  --nav-bg: #222725;
+  --nav-surface: #343e3a;
+  --nav-ink: #f2f6f3;
+  --nav-muted: #bccbc3;
+  --nav-active: #b7edde;
+  --nav-focus: #91e2cb;
+  --nav-border: #46574f;
+  --nav-mark: #b7edde;
+  --nav-mark-ink: #192b25;
+  --scrim: rgb(18 24 22 / 58%);
+  /* Status and analytical scales are shared across palettes. */
+  --chart-positive: #365fd1;
+  --chart-negative: #ac5824;
+  --chart-count: #3a7d95;
+  --chart-validation: #176345;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -39,16 +47,75 @@
   --space-6: 1.5rem;
   --space-7: 2rem;
   --space-8: 2.5rem;
-  --radius-sm: 0.375rem;
-  --radius: 0.625rem;
+  --radius-sm: 0.25rem;
+  --radius: 0.5rem;
   --radius-pill: 100rem;
-  --shadow: 0 0.125rem 0.375rem rgb(20 33 58 / 6%);
+  --shadow: 0 0.75rem 2rem rgb(20 33 58 / 16%);
   --stroke: 0.0625rem;
   --focus-width: 0.15rem;
   --target-size: 2.75rem;
-  --sticky-clearance: calc(2 * var(--target-size) + var(--space-6));
+  --sticky-clearance: calc(var(--target-size) + var(--space-5));
+  --workspace-width: 90rem;
+  --workspace-gutter: clamp(var(--space-4), 3vw, var(--space-8));
+  --font-title: clamp(1.85rem, 3.8vw, 2.9rem);
+  --font-section: clamp(1.25rem, 2vw, 1.6rem);
+  --font-subsection: 1.0625rem;
+  --font-metric: clamp(1.5rem, 2.4vw, 2rem);
   --font-small: 0.875rem;
   --font-caption: 0.75rem;
+}
+
+/* Preview swatches consume the same palette variables as the application root. */
+:root[data-theme='slate'], [data-palette='slate'] {
+  --canvas: #e9eef5;
+  --surface: #f9fbff;
+  --surface-alt: #e1e8f1;
+  --ink: #1d2b42;
+  --muted: #475b73;
+  --border: #bac9dc;
+  --control-border: #637691;
+  --accent: #3d50a2;
+  --accent-hover: #2e3b80;
+  --accent-soft: #e0e6fa;
+  --focus: #445abe;
+  --nav-bg: #3b4b62;
+  --nav-surface: #4a5d78;
+  --nav-ink: #fff;
+  --nav-muted: #dfebfb;
+  --nav-active: #eff2ff;
+  --nav-focus: #d2e0ff;
+  --nav-border: #5c708a;
+  --nav-mark: #ced9ff;
+  --nav-mark-ink: #263757;
+}
+
+:root[data-theme='neutral'], [data-palette='neutral'] {
+  --canvas: #f7f3ed;
+  --surface: #fffcf8;
+  --surface-alt: #eee8df;
+  --ink: #292521;
+  --muted: #5e5147;
+  --border: #d7cbbc;
+  --control-border: #827065;
+  --accent: #773c61;
+  --accent-hover: #602e4c;
+  --accent-soft: #f1e4ec;
+  --focus: #884c76;
+  --nav-bg: #f0e9df;
+  --nav-surface: #e6d9ce;
+  --nav-ink: #292521;
+  --nav-muted: #5e5147;
+  --nav-active: #602e4c;
+  --nav-focus: #884c76;
+  --nav-border: #cdb9aa;
+  --nav-mark: #773c61;
+  --nav-mark-ink: #fff;
+}
+
+[data-palette='graphite'] {
+  --nav-bg: #222725;
+  --surface: #fff;
+  --accent: #126256;
 }
 
 *, *::before, *::after {
@@ -68,18 +135,19 @@ button, input, select {
 }
 
 h1 {
-  font-size: clamp(1.65rem, 3vw, 2.125rem);
+  font-size: var(--font-title);
   letter-spacing: -0.035em;
   line-height: 1.15;
 }
 
 h2 {
-  font-size: 1.125rem;
+  font-size: var(--font-section);
   letter-spacing: -0.015em;
+  line-height: 1.25;
 }
 
 h3 {
-  font-size: 1rem;
+  font-size: var(--font-subsection);
 }
 
 a {

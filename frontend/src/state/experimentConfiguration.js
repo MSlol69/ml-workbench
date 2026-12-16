@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 import { fetchOptions, validateConfiguration } from '../api/configuration';
+import { incompleteSearches } from './gridSearch';
 
 export const MAX_MODEL_NAME = 120;
 export const DEFAULT_VALIDATION = { strategy: 'holdout', folds: 5, shuffle: true, seed: 42, selection_metric: null };
@@ -50,13 +51,16 @@ export function configurationBody({ datasetId, target, task, preprocessing, mode
     excluded_columns: excludedColumns,
     split: { test_size: testSize, seed },
     preprocessing,
-    models: models.map((model) => ({ ...model, search_space: model.search_space ?? {} })),
+    models: models.map(({ id, name, model_id, parameters, search_space = {} }) => ({
+      id, name, model_id, parameters, search_space,
+    })),
     validation: { ...DEFAULT_VALIDATION, ...validation },
   });
 }
 
 /** Match JSON objects without treating property insertion order as a training edit. */
 export function configurationMatches(experiment, accepted) {
+  if (experiment.models.some((model) => incompleteSearches(model).length)) return false;
   const normalize = (configuration) => ({
     ...configuration,
     validation: { ...DEFAULT_VALIDATION, ...configuration.validation },
@@ -98,9 +102,8 @@ export function useConfigurationValidation(experiment, datasetMissing, offline, 
     || !Number.isInteger(seed) || seed < 0 || seed > 2 ** 32 - 1;
   const invalidCV = validation?.strategy === 'cv' && (!Number.isInteger(validation.folds) || validation.folds < 2
     || !Number.isInteger(validation.seed) || validation.seed < 0 || validation.seed > 2 ** 32 - 1);
-  const request = useMemo(() => ({
-    body: configurationBody({ datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed, validation }),
-  }), [datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed, validation, datasetMissing, offline, refreshVersion, attempt]);
+  const body = configurationBody({ datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed, validation });
+  const request = useMemo(() => ({ body }), [body, datasetMissing, offline, refreshVersion, attempt]);
 
   useEffect(() => {
     if (offline || invalidSplit || invalidCV) return;
@@ -135,7 +138,11 @@ export function useConfigurationValidation(experiment, datasetMissing, offline, 
   // Keep the API authoritative for validation while showing ordinary name conflicts before debounce.
   const localIssues = modelNameIssues(models).filter((local) => !serverIssues.some((server) =>
     server.section === local.section && server.candidate_id === local.candidate_id && server.field === local.field));
-  const issues = [...serverIssues, ...localIssues];
+  const incompleteGrids = models.flatMap((model) => incompleteSearches(model).map((field) => ({
+    section: 'models', severity: 'error', candidate_id: model.id, field, code: 'incomplete_grid',
+    message: `Complete or disable grid search for ${field}.`,
+  })));
+  const issues = [...serverIssues, ...localIssues, ...incompleteGrids];
   const ready = Boolean(current?.ready && datasetId && target && task && models.length && !datasetMissing
     && issues.every((issue) => issue.severity !== 'error'));
   return {

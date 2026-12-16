@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 /** Guide the current workflow and describe later stages without presenting inactive controls. */
 export default function HelpPage() {
   return (
-    <div className="page-stack">
+    <div className="page-stack reference-page">
       <header className="page-heading">
         <div>
           <h1>Help &amp; Documentation</h1>

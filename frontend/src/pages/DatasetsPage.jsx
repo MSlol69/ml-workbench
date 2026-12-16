@@ -50,34 +50,25 @@ export default function DatasetsPage() {
         <button className="button" disabled={inventoryLoading || Boolean(mutation)}
           onClick={refreshInventory}>Refresh inventory</button>
       </div>
-      <section className="panel" aria-labelledby="upload-heading">
-        <h2 id="upload-heading">Upload a dataset</h2>
-        <DatasetUpload busy={Boolean(mutation)} uploading={mutation === 'upload'} upload={upload} onSuccess={setNotice} />
-        <p id="csv-restrictions" className="muted">
-          Comma-delimited UTF-8 CSV with a header and at least one data row.
-          {limits && ` Up to ${formatBytes(limits.max_file_bytes)}, ${limits.max_rows.toLocaleString()} samples, ${limits.max_columns} columns and ${limits.max_cells.toLocaleString()} cells.`}
-        </p>
-      </section>
-      {notice && <p role="status" className="notice notice-success">{notice}</p>}
       {error && <p role="alert" className="notice notice-error">{error}</p>}
       {inventoryError && <p role="alert" className="notice notice-error">{inventoryError} Refresh the inventory to retry.</p>}
       {!inventory && inventoryLoading && <p role="status">Loading datasets…</p>}
-      {inventory && (
-        <>
-          <StorageUsage storage={inventory.storage} />
-          <section className="panel" aria-labelledby="inventory-heading">
-            <h2 id="inventory-heading">Datasets</h2>
-            {inventory.datasets.length
+      <section className="panel inventory-panel" aria-labelledby="inventory-heading">
+        <div className="section-heading inventory-toolbar">
+          <h2 id="inventory-heading">Datasets</h2>
+          <DatasetUpload busy={Boolean(mutation)} uploading={mutation === 'upload'} upload={upload} onSuccess={setNotice} />
+        </div>
+        {notice && <p role="status" className="notice notice-success">{notice}</p>}
+        {inventory && (inventory.datasets.length
               ? <DatasetTable datasets={inventory.datasets} busy={Boolean(mutation)} onDelete={(dataset) => { setPendingDelete(dataset); void refresh(); }}
                 onEditTarget={(dataset) => {
                   setNotice(null);
                   setError(null);
                   setPendingTarget(dataset);
                 }} />
-              : <p className="empty-state">No datasets uploaded</p>}
-          </section>
-        </>
-      )}
+          : <p className="empty-state">No datasets uploaded</p>)}
+      </section>
+      <StorageUsage storage={inventory?.storage} limits={limits} />
       {pendingTarget && (
         <DefaultTargetDialog dataset={pendingTarget} onCancel={() => setPendingTarget(null)} onSaved={(message) => {
           setPendingTarget(null);
@@ -115,7 +106,7 @@ function DatasetTable({ datasets, busy, onDelete, onEditTarget }) {
       <table className="data-table">
         <caption className="visually-hidden">Available datasets</caption>
         <thead><tr>
-          <th scope="col">File</th><th scope="col">CSV size</th><th scope="col">Uploaded</th>
+          <th scope="col">File</th><th scope="col" className="numeric">CSV size</th><th scope="col">Uploaded</th>
           <th scope="col">Default target</th><th scope="col">Actions</th>
         </tr></thead>
         <tbody>
@@ -125,14 +116,14 @@ function DatasetTable({ datasets, busy, onDelete, onEditTarget }) {
                 {dataset.filename}
                 <small className="dataset-id muted">{dataset.dataset_id.slice(0, 8)}</small>
               </th>
-              <td>{formatBytes(dataset.original_size_bytes)}</td>
+              <td className="numeric">{formatBytes(dataset.original_size_bytes)}</td>
               <td><time dateTime={dataset.uploaded_at}>{formatTimestamp(dataset.uploaded_at)}</time></td>
-              <td>
+              <td className="inventory-target">
                 <span className="dataset-id column-name">{dataset.default_target ?? 'None'}</span>
                 <button className="button button-quiet" disabled={busy}
                   onClick={() => onEditTarget(dataset)}>Edit default target</button>
               </td>
-              <td><button className="button button-quiet" disabled={busy} onClick={() => onDelete(dataset)}>Delete</button></td>
+              <td><button className="button button-quiet button-danger" disabled={busy} onClick={() => onDelete(dataset)}>Delete</button></td>
             </tr>
           ))}
         </tbody>

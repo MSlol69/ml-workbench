@@ -88,3 +88,9 @@ Use the existing seeded holdout partition for EDA, candidate training and final 
 Training produces an editable trained state. The API checks the latest execution identity and the current training configuration before accepting Test under its lifecycle lock. Test scores already fitted pipelines and permanently locks that experiment in the process. A superseding training iteration releases earlier fitted artifacts. Final results and export remain separate from training and validation details.
 
 Validation curves slice the evaluated grid at the best values of the other parameters. No additional fitting is required. Candidate identity and phase events describe observed transitions. Exact per-fit progress is a future design.
+
+## ADR-018 — Native analytical interface design system (Accepted, F-036)
+
+Extend the React and CSS frontend with shared tokens, flat sections and native controls. Use compact summaries and per-candidate disclosure while leaving experiment values in the existing workspace state. Prefer semantic data tables and local CSS and SVG for the existing charts. This keeps the interface self-contained and preserves backend-owned metrics, validation and lifecycle. The [design system](design/design-system.md) records the current patterns and the local skill documents the standards for future changes.
+
+The second interface pass extends ADR-018 with one semantic token set mapped to Graphite, Slate and Neutral, and one local appearance preference. The Grid Search editor keeps its method and texts in the browser draft and exports effective values through the existing schema. Use exact decimal steps and test the range size before generating values. The shared final-evaluation view uses the existing workspace submission monitor from both routes.

@@ -34,11 +34,12 @@
   display: grid;
   min-inline-size: 0;
   gap: var(--space-4);
-  padding: clamp(var(--space-3), 2vw, var(--space-6));
-  border: var(--stroke) solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  padding-block: var(--space-5);
+  border-block-start: var(--stroke) solid var(--border);
+}
+
+.panel :is(header, hgroup) > h2 + p {
+  margin-block-start: var(--space-2);
 }
 
 .muted {
@@ -47,7 +48,7 @@
 
 .notice {
   padding: var(--space-3) var(--space-4);
-  border: var(--stroke) solid currentColor;
+  border-inline-start: 0.1875rem solid currentColor;
   border-radius: var(--radius-sm);
   background-color: var(--accent-soft);
   color: var(--accent-hover);
@@ -73,8 +74,7 @@
   justify-items: start;
   gap: var(--space-3);
   padding: var(--space-6);
-  border: var(--stroke) dashed var(--control-border);
-  border-radius: var(--radius);
+  border-inline-start: 0.1875rem solid var(--border);
   background: var(--surface-alt);
 }
 
@@ -121,6 +121,10 @@
   background: var(--danger-soft);
 }
 
+.button-danger.button-quiet {
+  color: var(--danger);
+}
+
 .button-quiet {
   color: var(--accent);
   border-color: transparent;
@@ -150,7 +154,7 @@
 }
 
 .action-dialog::backdrop {
-  background: rgb(20 33 58 / 55%);
+  background: var(--scrim);
 }
 
 .action-dialog > :first-child {
@@ -161,12 +165,22 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-sm);
   padding: var(--space-1) var(--space-2);
   background: var(--accent-soft);
   color: var(--accent-hover);
   font-size: var(--font-caption);
   font-weight: 700;
+}
+
+.badge[data-state="completed"], .badge[data-state="trained"] {
+  color: var(--success);
+  background: var(--success-soft);
+}
+
+.badge[data-state="failed"] {
+  color: var(--danger);
+  background: var(--danger-soft);
 }
 
 /* Content-sized form columns collapse naturally into one track when space is limited. */
@@ -186,6 +200,17 @@
   font-weight: 650;
 }
 
+.compact-field {
+  inline-size: min(100%, 24rem);
+}
+
+summary {
+  min-block-size: var(--target-size);
+  padding-block: var(--space-2);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
 .field :is(input, select) {
   inline-size: 100%;
   min-inline-size: 0;
@@ -197,17 +222,6 @@
   background: var(--surface);
   font: inherit;
   font-weight: 400;
-}
-
-.field input::file-selector-button {
-  padding: var(--space-1) var(--space-2);
-  margin-inline-end: var(--space-2);
-  border: var(--stroke) solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--ink);
-  background: var(--surface-alt);
-  font: inherit;
-  cursor: pointer;
 }
 
 /* Put overflow on the named keyboard-focusable region, never the outer page. */
@@ -226,16 +240,30 @@
 }
 
 .data-table :is(th, td, caption) {
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   text-align: start;
 }
 
-.data-table th {
+.data-table thead th {
   background: var(--surface-alt);
   color: var(--muted);
-  white-space: normal;
+  white-space: nowrap;
   font-size: var(--font-small);
   font-weight: 650;
+}
+
+.data-table tbody th {
+  font-weight: 650;
+}
+
+.data-table .numeric {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.data-table time {
+  white-space: nowrap;
 }
 
 .data-table td, .data-table tbody th {
@@ -248,8 +276,76 @@
 }
 
 /* Definition rows and anchored help sections support short, readable reference pages. */
+.reference-page {
+  max-inline-size: 64rem;
+}
+
+.reference-page .panel > :is(p, ol, ul) {
+  max-inline-size: 74ch;
+}
+
+.settings-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  column-gap: var(--space-7);
+}
+
 .settings-grid .panel {
   align-content: start;
+}
+
+/* Appearance cards are native radio labels with a CSS preview of each palette. */
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3);
+}
+
+.theme-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+  border: var(--stroke) solid var(--control-border);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.theme-option:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 var(--stroke) var(--accent);
+}
+
+.theme-option small {
+  display: block;
+  color: var(--muted);
+}
+
+.theme-option input {
+  accent-color: var(--accent);
+}
+
+.theme-sample {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  align-items: center;
+  inline-size: 2.75rem;
+  block-size: 2.25rem;
+  border: var(--stroke) solid var(--control-border);
+  background: var(--surface);
+}
+
+.theme-sample i:first-child {
+  block-size: 100%;
+  background: var(--nav-bg);
+}
+
+.theme-sample i:last-child {
+  inline-size: 70%;
+  block-size: 0.3rem;
+  margin-inline: auto;
+  background: var(--accent);
 }
 
 .settings-list {
@@ -278,6 +374,12 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
+}
+
+.help-topics a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--target-size);
 }
 
 .help-section {

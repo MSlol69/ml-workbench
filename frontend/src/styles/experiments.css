@@ -1,7 +1,7 @@
 /* Share the workspace spacing scale across statistics, training and results panels. */
 .analysis-panel, .training-panel, .results-page .panel {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-inline-size: 0;
 }
 
@@ -31,13 +31,29 @@
   gap: var(--space-2);
   inline-size: 100%;
   text-align: start;
+  white-space: nowrap;
+  padding-inline: var(--space-2);
 }
 
 .comparison-table th[aria-sort] .comparison-sort {
   background: var(--accent-soft);
 }
 
-/* Keep exports near the result selector and let actions wrap before labels clip. */
+.comparison-table :is(th, td):nth-child(n + 3),
+.validation-score-table :is(th, td):nth-child(2),
+.validation-score-table :is(th, td):nth-child(3),
+.statistics-table :is(th, td):nth-child(n + 3):nth-child(-n + 6) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison-table [aria-pressed="true"] {
+  border-inline-start-color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+/* Keep exports with the inspected result and allow their actions to reflow. */
 .result-export {
   display: grid;
   gap: var(--space-3);
@@ -78,6 +94,80 @@
   flex: 0 1 17rem;
 }
 
+/* Native markers and summary text identify the state even without theme colors. */
+.section-disclosure > summary {
+  min-block-size: var(--target-size);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-alt);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.section-disclosure > summary h2 {
+  display: inline;
+  margin-inline: var(--space-1) var(--space-3);
+}
+
+.disclosure-summary {
+  color: var(--muted);
+  font-size: var(--font-small);
+  font-weight: 500;
+}
+
+.disclosure-error {
+  color: var(--danger);
+  font-weight: 650;
+}
+
+.grid-editor .disclosure-summary {
+  margin-inline-start: var(--space-2);
+}
+
+.disclosure-content {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  padding-block-start: var(--space-3);
+}
+
+.parameter-details > summary h2 {
+  font-size: var(--font-subsection);
+}
+
+/* A dedicated action region separates the test-set transition from retraining. */
+.final-evaluation {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-5);
+  padding: clamp(var(--space-4), 3vw, var(--space-7));
+  border: var(--stroke) solid var(--border);
+  border-inline-start: 0.3rem solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.final-evaluation-copy, .final-evaluation-action {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.final-evaluation-action .button-primary {
+  min-block-size: 3rem;
+  padding-inline: var(--space-5);
+  font-size: 1rem;
+}
+
+@media (max-width: 48rem) {
+  .final-evaluation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .final-evaluation-action {
+    justify-items: start;
+  }
+}
+
 .plain-fieldset {
   min-inline-size: 0;
   border: 0;
@@ -93,14 +183,10 @@
 .metric-summary {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
-  gap: var(--space-2);
+  gap: var(--space-2) var(--space-4);
 }
 
 .metric-summary > div {
-  padding: var(--space-3);
-  background: var(--surface-alt);
-  border: var(--stroke) solid var(--border);
-  border-radius: var(--radius-sm);
   overflow-wrap: anywhere;
 }
 
@@ -111,6 +197,42 @@
 
 .metric-summary dd {
   font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.performance-summary {
+  padding: clamp(var(--space-3), 2vw, var(--space-6));
+  border-block-start: 0.1875rem solid var(--accent);
+  background: var(--accent-soft);
+}
+
+.performance-summary dd {
+  color: var(--accent-hover);
+  font-size: clamp(1.5rem, 3.2vw, 2.75rem);
+  line-height: 1.25;
+}
+
+.training-settings, .workload-groups, .comparison-charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr));
+  gap: var(--space-4) var(--space-6);
+  min-inline-size: 0;
+}
+
+.training-setting-group {
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.training-setting-group .form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+/* Validation has longer option labels than the short numeric holdout controls. */
+.validation-settings .form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
 }
 
 .training-panel output {
@@ -171,37 +293,70 @@
   font-variant-numeric: tabular-nums;
 }
 
-.analysis-columns {
-  display: flex;
-  flex-wrap: wrap;
-  align-content: flex-start;
-  align-items: center;
+/* Keep the search and summaries above the scroll viewport for long collections. */
+.multi-columns {
+  display: grid;
   gap: var(--space-2);
-  max-block-size: 14rem;
-  overflow: auto;
+  inline-size: min(100%, 46rem);
   min-inline-size: 0;
-  padding: var(--space-2);
+  margin-inline: 0;
+  padding: var(--space-3);
   border: var(--stroke) solid var(--border);
   border-radius: var(--radius-sm);
+  background: var(--surface);
 }
 
-.analysis-columns label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-block-size: 2rem;
-  max-inline-size: 100%;
-  overflow-wrap: anywhere;
+.multi-columns legend, .selection-count {
+  font-weight: 650;
+}
+
+.multi-columns .muted, .selection-count {
+  font-size: var(--font-small);
+}
+
+.column-checklist {
+  max-block-size: 16rem;
+  overflow: auto;
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1);
+  border: var(--stroke) solid var(--border);
+}
+
+.column-checklist li + li {
+  border-block-start: var(--stroke) solid var(--border);
+}
+
+.column-checklist label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  min-block-size: var(--target-size);
+  font-size: var(--font-small);
+  cursor: pointer;
+}
+
+.column-checklist label:has(input:checked) {
+  background: var(--accent-soft);
+}
+
+.column-checklist input {
+  accent-color: var(--accent);
+}
+
+.column-checklist label:has(input:disabled) {
+  color: var(--muted);
+  cursor: default;
 }
 
 /* Graphics fit the panel and keep a text equivalent in figures and tables. */
 .workbench-chart {
   min-inline-size: 0;
   margin: 0;
-  padding: var(--space-4);
-  border: var(--stroke) solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-alt);
+  padding-block: var(--space-3);
+  border-block-start: var(--stroke) solid var(--border);
   display: grid;
   gap: var(--space-2);
 }
@@ -211,7 +366,7 @@
   overflow-wrap: anywhere;
 }
 
-.plot-bars, .candidate-failures {
+.plot-bars, .bar-series, .candidate-failures {
   display: grid;
   gap: var(--space-2);
   list-style: none;
@@ -219,9 +374,27 @@
   margin: 0;
 }
 
+.bar-axis {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--font-small);
+  font-variant-numeric: tabular-nums;
+  grid-column: 2;
+}
+
+.plot-bars {
+  grid-template-columns: minmax(0, 3fr) minmax(3rem, 5fr) max-content;
+}
+
+.bar-series, .plot-bars li {
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
 .plot-bars li {
   display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(2rem, 5fr) minmax(3rem, 1fr);
   align-items: center;
   gap: var(--space-2);
   font-size: var(--font-small);
@@ -231,7 +404,7 @@
 .bar-track {
   position: relative;
   min-block-size: 0.7rem;
-  background: var(--surface);
+  background: var(--surface-alt);
   border-radius: var(--radius-sm);
   border: var(--stroke) solid var(--border);
 }
@@ -248,15 +421,16 @@
   position: absolute;
   inset-block: 0;
   border-radius: var(--radius-sm);
-  background: var(--accent);
+  background: var(--chart-positive);
 }
 
 .bar-track .bar-negative {
-  background: var(--danger);
+  background: var(--chart-negative);
 }
 
 .plot-value {
   text-align: end;
+  white-space: nowrap;
 }
 
 .scatter-plot svg, .box-plot {
@@ -269,6 +443,11 @@
 
 .scatter-plot figcaption, .scatter-plot p:first-of-type {
   justify-self: start;
+}
+
+.scatter-tick {
+  font-size: 2.8px;
+  fill: var(--muted);
 }
 
 .plot-bars {
@@ -299,17 +478,33 @@
 }
 
 .matrix-table th {
-  overflow-wrap: anywhere;
-  max-inline-size: 9rem;
+  overflow-wrap: normal;
 }
 
-.matrix-value {
+.matrix-table .matrix-value {
   text-align: center;
-  background: color-mix(in srgb, #a4c4fc var(--strength), var(--surface));
+  background: color-mix(in srgb, var(--matrix-color, var(--surface)) var(--strength), var(--surface));
 }
 
-.matrix-value[data-sign="negative"] {
-  background: color-mix(in srgb, #ffa69d var(--strength), var(--surface));
+[data-sign="positive"] { --matrix-color: var(--chart-positive); }
+[data-sign="negative"] { --matrix-color: var(--chart-negative); }
+[data-sign="count"] { --matrix-color: var(--chart-count); }
+
+.matrix-legend, .curve-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  font-size: var(--font-small);
+}
+
+.matrix-legend strong {
+  display: inline-block;
+  min-inline-size: 2.5ch;
+  padding-inline: var(--space-1);
+  background: color-mix(in srgb, var(--matrix-color, var(--surface-alt)) 40%, var(--surface));
 }
 
 .matrix-value[data-sign="unavailable"] {
@@ -346,8 +541,12 @@
     padding: var(--space-3);
   }
 
-  .plot-bars li {
+  .plot-bars {
     grid-template-columns: minmax(0, 1fr) max-content;
+  }
+
+  .bar-axis {
+    grid-column: 1 / -1;
   }
 
   .bar-track {
@@ -400,5 +599,23 @@
 }
 
 .curve-train { stroke-dasharray: 4 3; }
-.curve-validation { stroke: var(--success); fill: var(--success); }
+.curve-validation { stroke: var(--chart-validation); fill: var(--chart-validation); }
 .curve-deviation { fill: none; }
+
+.curve-legend li::before {
+  content: '';
+  display: inline-block;
+  inline-size: 1.5rem;
+  border-block-start: 0.125rem solid var(--control-border);
+  vertical-align: middle;
+  margin-inline-end: var(--space-2);
+}
+
+.curve-legend .curve-legend-train::before {
+  border-block-start-style: dashed;
+  border-color: var(--accent);
+}
+
+.curve-legend .curve-legend-validation::before {
+  border-color: var(--chart-validation);
+}

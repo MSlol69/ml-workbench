@@ -8,6 +8,7 @@ import ExperimentsPage from './pages/ExperimentsPage';
 import HelpPage from './pages/HelpPage';
 import SettingsPage from './pages/SettingsPage';
 import { useWorkspace, WorkspaceProvider } from './state/WorkspaceContext';
+import { useAppearance } from './state/appearance';
 
 /** Keep the workspace provider mounted while the URL changes the active page. */
 export default function App() {
@@ -16,6 +17,7 @@ export default function App() {
 
 /** Connect the shared shell and route-specific pages to workspace state. */
 function WorkspaceRoutes() {
+  const [theme, setTheme] = useAppearance();
   const { connection, retryConnection, inventory, experiments, createExperiment, refreshInventory } = useWorkspace();
   const navigate = useNavigate();
   return (
@@ -29,7 +31,8 @@ function WorkspaceRoutes() {
         <Route path="/datasets" element={<DatasetsPage />} />
         <Route path="/experiments" element={<ExperimentsPage />} />
         <Route path="/experiments/:id/:tab?" element={<ExperimentPage />} />
-        <Route path="/settings" element={<SettingsPage connection={connection} inventory={inventory} />} />
+        <Route path="/settings" element={<SettingsPage connection={connection} inventory={inventory}
+          theme={theme} onThemeChange={setTheme} />} />
         <Route path="/help" element={<HelpPage />} />
         <Route path="/about" element={<AboutPage />} />
         <Route path="*" element={<RouteMessage title="Page not found" to="/datasets" label="Uploaded Data">This workspace URL does not exist.</RouteMessage>} />

@@ -77,7 +77,7 @@ export default function AppLayout({
       </div>
       <div className="workspace-body">
         <Header
-          title={title}
+          title={experimentId ? 'Experiments' : 'Workspace'}
           connection={connection}
           retryConnection={retryConnection}
           collapsed={collapsed}

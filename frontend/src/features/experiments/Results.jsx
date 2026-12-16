@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 
+import Disclosure from '../../components/Disclosure';
 import { BarChart, displayNumber, Matrix, ScatterPlot } from '../charts/Plots';
 import { lowerIsBetterMetrics, metricsByTask } from '../../state/experimentConfiguration';
 import ResultExport from './ResultExport';
+import FinalEvaluation from './FinalEvaluation';
 
 const textColumns = new Set(['model_name', 'preprocessing_name']);
 const nameOrder = new Intl.Collator(undefined, { sensitivity: 'base' });
@@ -41,15 +43,16 @@ function historicalLabels(results) {
 }
 
 /** Isolate result-specific controls from other executions and editable retry settings. */
-export default function Results({ experiment }) {
+export default function Results({ experiment, stale }) {
   const run = experiment.execution;
+  if (run?.status === 'trained' || run?.status === 'testing') {
+    return <FinalEvaluation experiment={experiment} stale={stale} fromResults />;
+  }
   if (run?.status !== 'completed') return (
     <section className="panel">
       <h2>Final test results</h2>
       <p className="empty-state">{experiment.executionError ?? {
-        running: 'Training is in progress. Run the final test from Training when it finishes.',
-        trained: 'Open Training to review candidate scores and run the final test.',
-        testing: 'The final test is running. Results will be available when it finishes.',
+        running: 'Training is in progress. Final evaluation becomes available when candidates finish training.',
         failed: 'Training failed. Open Training to review candidate failures.',
       }[run?.status] ?? 'Train this experiment and run the final test to compare model results.'}</p>
       <Link to={`/experiments/${experiment.id}/training`} className="button">Open Training</Link>
@@ -89,22 +92,26 @@ function ExecutionResults({ run }) {
     <div className="page-stack results-page">
       <section className="panel">
         <h2>Final test results</h2>
+        {successes.length > 0 && (
+          <dl className="metric-summary performance-summary">
+            {metricEntries.map(([key, name]) => (
+              <div key={key}><dt>Best {name}</dt><dd>{displayNumber(sortResults(successes, key)[0]?.metrics[key])}</dd></div>
+            ))}
+          </dl>
+        )}
         <dl className="metric-summary">
           <div><dt>Attempted</dt><dd>{run.completed} / {run.total}</dd></div>
           <div><dt>Succeeded</dt><dd>{run.successful}</dd></div>
           <div><dt>Failed</dt><dd>{run.failed}</dd></div>
           <div><dt>Duration</dt><dd>{displayNumber(run.elapsed)} s</dd></div>
-          {metricEntries.map(([key, name]) => (
-            <div key={key}><dt>Best {name}</dt><dd>{displayNumber(sortResults(successes, key)[0]?.metrics[key])}</dd></div>
-          ))}
         </dl>
         {run.message && <p className="notice notice-warning">{run.message}</p>}
         {successes.length > 0 && <p className="muted">The best candidate depends on the metric you choose.</p>}
       </section>
       {successes.length > 0 && (
         <>
-          <section className="panel analysis-panel">
-            <h2>Candidate comparison</h2>
+          <Disclosure className="panel" id="final-comparison" title="Candidate comparison"
+            summary={`${successes.length} evaluated candidates`}>
             <div className="table-scroll" tabIndex={0} role="region" aria-label="Candidate comparison table">
               <table className="data-table comparison-table">
                 <thead><tr>
@@ -126,17 +133,20 @@ function ExecutionResults({ run }) {
                 </tr>)}</tbody>
               </table>
             </div>
-            <label className="field">Comparison metric
+            <label className="field compact-field">Comparison metric
               <select value={chartMetric} onChange={(event) => setChartMetric(event.target.value)}>
                 {metricEntries.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
               </select>
             </label>
-            <BarChart title={`${metrics[chartMetric]} by candidate`} bars={bars(chartMetric, sortResults(successes, chartMetric))} />
-            <BarChart title="Execution duration in seconds" bars={bars('duration', sortResults(successes, 'duration'))} />
-          </section>
-          <section className="panel analysis-panel">
+            <div className="comparison-charts">
+              <BarChart title={`${metrics[chartMetric]} by candidate`} unitInterval={task === 'classification'}
+                bars={bars(chartMetric, sortResults(successes, chartMetric))} />
+              <BarChart title="Execution duration in seconds" unit="s" bars={bars('duration', sortResults(successes, 'duration'))} />
+            </div>
+          </Disclosure>
+          <Disclosure className="panel" id="final-inspection" title="Individual result"
+            summary={modelLabel(selected)}>
             <div className="section-heading">
-              <h2>Individual result</h2>
               <label className="field">Inspect candidate
                 <select value={selected.result_id} onChange={(event) => setSelectedId(event.target.value)}>
                   {sorted.map((item) => <option key={item.result_id} value={item.result_id}>
@@ -145,20 +155,20 @@ function ExecutionResults({ run }) {
                 </select>
               </label>
             </div>
-            <ResultExport key={selected.result_id} executionId={run.execution_id} resultId={selected.result_id} />
             <ResultDetail result={selected} snapshot={run.snapshot} metrics={metrics} />
-          </section>
+            <ResultExport key={selected.result_id} executionId={run.execution_id} resultId={selected.result_id} />
+          </Disclosure>
         </>
       )}
-      <section className="panel">
-        <h2>Failed combinations</h2>
+      <Disclosure className="panel" id="final-failures" title="Failed combinations"
+        summary={failures.length ? `${failures.length} failed` : 'None'} defaultOpen={failures.length > 0}>
         {failures.length > 0 ? <ul className="candidate-failures">
           {failures.map((item) => <li key={item.result_id}>
             <strong>{modelLabel(item)} + {item.preprocessing_name}</strong>
             <p>{item.message} <span className="muted">{displayNumber(item.duration)} s</span></p>
           </li>)}
         </ul> : <p className="empty-state">No failed combinations.</p>}
-      </section>
+      </Disclosure>
     </div>
   );
 }
@@ -178,18 +188,18 @@ function ResultDetail({ result, snapshot, metrics }) {
   return (
     <>
       <p><strong>{model?.model_id}</strong> · {result.preprocessing_name} · {displayNumber(result.duration)} s</p>
-      <dl className="metric-summary">
+      <dl className="metric-summary performance-summary">
         {Object.entries(metrics).map(([key, name]) => <div key={key}><dt>{name}</dt><dd>{displayNumber(result.metrics[key])}</dd></div>)}
       </dl>
-      <details className="parameter-details">
-        <summary>Resolved model parameters and preprocessing</summary>
+      <Disclosure className="parameter-details" id="final-parameters" title="Resolved model parameters and preprocessing"
+        summary={`${Object.keys(parameters).length} model parameters`} defaultOpen={false}>
         <dl className="metric-summary">
           {Object.entries(parameters).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value == null ? 'None' : String(value)}</dd></div>)}
           {Object.entries(stepLabels).map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{steps?.[key] ?? 'Disabled'}</dd></div>)}
         </dl>
-      </details>
+      </Disclosure>
       {plot?.matrix.length > 0 && (
-        <Matrix title="Confusion matrix" rows={plot.labels} columns={plot.labels}
+        <Matrix title="Confusion matrix" rows={plot.labels} columns={plot.labels} axisLabel="Actual / predicted"
           legend={`Rows: actual class · Columns: predicted class · Counts for all ${plot.observations} test samples.${plot.grouped ? ' Less frequent classes are grouped.' : ''}`}
           cell={(row, col) => ({ value: plot.matrix[row][col], intensity: plot.matrix[row][col] / max })} />
       )}

@@ -2,18 +2,31 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { getExecution, listExecutions, startExecution, testExecution } from '../api/experiments';
 import { configurationBody, configurationMatches, DEFAULT_VALIDATION } from './experimentConfiguration';
+import { incompleteSearches } from './gridSearch';
 import { duplicateName, nameTaken } from './experimentNames';
 
 const POLL_DELAY = 800;
 export const isActiveRun = (run) => ['running', 'testing'].includes(run?.status);
 
 /** Convert the accepted snapshot to browser draft fields for recovery and duplication. */
-export function snapshotConfiguration({ snapshot }) {
+export function snapshotConfiguration({ snapshot }, draftModels = []) {
   const config = snapshot.configuration;
   return {
     datasetId: config.dataset_id, datasetName: snapshot.filename, task: config.task, target: config.target,
     excludedColumns: config.excluded_columns, testSize: config.split.test_size, seed: config.split.seed,
-    preprocessing: config.preprocessing, models: config.models, validation: config.validation ?? DEFAULT_VALIDATION,
+    preprocessing: config.preprocessing,
+    // Keep browser range settings only when the corresponding accepted grid agrees.
+    // A changed execution discovered in another tab can reuse candidate IDs.
+    models: config.models.map((model) => {
+      const draft = draftModels.find((entry) => entry.id === model.id);
+      if (!draft?.search_editor || draft.model_id !== model.model_id || incompleteSearches(draft).length) return model;
+      const effective = Object.entries(draft.search_space ?? {});
+      const accepted = model.search_space ?? {};
+      const sameGrid = effective.length === Object.keys(accepted).length && effective.every(([key, values]) =>
+        JSON.stringify(values) === JSON.stringify(accepted[key]));
+      return sameGrid ? { ...model, search_editor: draft.search_editor } : model;
+    }),
+    validation: config.validation ?? DEFAULT_VALIDATION,
     touched: ['data', 'models', 'preprocessing', 'training'],
   };
 }
@@ -45,7 +58,7 @@ export function useExecutionMonitor(setExperiments) {
         // Refreshes of an editable trained run must preserve unsaved edits.
         ...(!current || ['running', 'testing', 'completed'].includes(run.status)
           || (run.status === 'trained' && current.execution?.execution_id !== run.execution_id)
-          ? snapshotConfiguration(run) : {}),
+          ? snapshotConfiguration(run, current?.models) : {}),
         name: run.name, execution: run, submitting: false, submissionUncertain: false,
         testingRequest: false, testUncertain,
         executionError: null, submissionIssues: [],
@@ -146,7 +159,8 @@ export function useExecutionMonitor(setExperiments) {
     const id = experiment.id;
     let attempt = pending.current.get(id);
     const run = known.current.get(id);
-    if (attempt?.active || pendingTests.current.has(id) || isActiveRun(run) || run?.status === 'completed') return;
+    if (attempt?.active || pendingTests.current.has(id) || isActiveRun(run) || run?.status === 'completed'
+      || experiment.models.some((model) => incompleteSearches(model).length)) return;
     if (!attempt) {
       attempt = {
         body: {
@@ -184,7 +198,8 @@ export function useExecutionMonitor(setExperiments) {
   async function submitTest(experiment) {
     const id = experiment.id;
     const run = known.current.get(id);
-    if (run?.status !== 'trained' || run.execution_id !== experiment.execution?.execution_id
+    if (run?.status !== 'trained' || !run.training_results?.some((result) => !result.failure)
+      || run.execution_id !== experiment.execution?.execution_id
       || pending.current.has(id)) return;
     let attempt = pendingTests.current.get(id);
     if (attempt?.active) return;

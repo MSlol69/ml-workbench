@@ -1,4 +1,5 @@
 import { ConfigurationIssues, OptionsStatus } from './ConfigurationFeedback';
+import CandidateEditor from './CandidateEditor';
 
 /** Create independent preprocessing candidates whose controls and values originate in the catalog. */
 export default function PreprocessingConfiguration({ candidates, onChange, options, issues }) {
@@ -34,17 +35,23 @@ export default function PreprocessingConfiguration({ candidates, onChange, optio
       {catalog ? (
         <>
           <p className="muted">{candidates.length} of {catalog.limits.preprocessing} configurations</p>
-          {candidates.map((candidate) => {
+          {candidates.map((candidate, index) => {
             const candidateIssues = issues.filter((issue) => issue.candidate_id === candidate.id);
+            const steps = catalog.preprocessing.flatMap((group) => {
+              const value = candidate[group.id];
+              return value == null ? [] : [group.options.find((item) => item.value === value)?.name ?? value];
+            });
             return (
-              <article className="candidate-card" key={candidate.id} aria-label={candidate.name || 'Preprocessing configuration'}>
+              <CandidateEditor key={candidate.id} id={candidate.id} name={candidate.name || 'Preprocessing configuration'}
+                description={steps.join(' · ') || 'No transformations enabled'} issues={candidateIssues}
+                preferred={index === candidates.length - 1}>
                 <header className="candidate-heading">
                   <label className="field">
                     Configuration name
                     <input value={candidate.name} maxLength={120}
                       onChange={(event) => updateCandidate(candidate.id, { name: event.target.value })} />
                   </label>
-                  <button type="button" className="button button-quiet"
+                  <button type="button" className="button button-quiet button-danger"
                     onClick={() => onChange((previous) => previous.filter((item) => item.id !== candidate.id))}>
                     Remove preprocessing configuration
                   </button>
@@ -70,7 +77,7 @@ export default function PreprocessingConfiguration({ candidates, onChange, optio
                     );
                   })}
                 </div>
-              </article>
+              </CandidateEditor>
             );
           })}
         </>

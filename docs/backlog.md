@@ -172,10 +172,10 @@ The original GridSearch item is covered by F-013.
 
 ### F-030 — Center the default target edit action
 
-- Status: Proposed
+- Status: Done
 - Priority: TBD
 - Rationale: In Uploaded Data, the edit action is not centered under its default target value.
-- Proposed acceptance criteria: Center **Edit default target** directly beneath the displayed default in the same column. Verify alignment with short and long column names and at narrow widths. Follow-up to F-027.
+- Acceptance criteria: [REQ-017 and NFR-004](requirements.md#second-interface-redesign-acceptance-criteria). Chrome verified unset, short and wrapping long targets in the same cell at 1440, 390 and 320 CSS pixels. Follow-up to F-027.
 
 ### F-031 — Show feedback for manual inventory refresh
 
@@ -212,19 +212,19 @@ The original GridSearch item is covered by F-013.
 - Rationale: Users need column-level information to understand features and choose preprocessing.
 - Acceptance criteria: Show role, dtype, counts, missingness and applicable distribution statistics in Data. Numerical summaries omit infinite values and use sample standard deviation. Label the full or training scope and keep descriptive summaries independent of fitted preprocessing. Related to REQ-020 and NFR-004.
 
-### F-036 — Refine workspace visual hierarchy and spacing
+### F-036 — Redesign the analytical workspace and document its design system
 
-- Status: In progress (Data and Training layouts verified in F-007, Models and Results improved in F-008)
-- Priority: TBD
-- Rationale: The workspace feels visually unfinished. Inconsistent spacing and low prominence of important elements make core actions harder to find.
-- Proposed acceptance criteria: Review the main workflows, then apply consistent spacing and a clear hierarchy for primary actions, selections, validation and status. Verify the revised layouts on narrow and wide screens with keyboard focus and zoom. Related to F-009 and NFR-004.
+- Status: Done
+- Priority: P0
+- Rationale: The portfolio walkthrough needs recognizable workspace navigation, compact configuration and clear analytical results with readable forms, tables and plots.
+- Acceptance criteria: [F-036 interface redesign](requirements.md#f-036-interface-redesign-acceptance-criteria). This is the interface work within F-009 and implements NFR-004.
 
 ### F-037 — Use a recognizable sidebar toggle
 
-- Status: Proposed
-- Priority: TBD
+- Status: Done under F-036
+- Priority: Included in F-036
 - Rationale: The desktop collapse chevron resembles a browser back arrow.
-- Proposed acceptance criteria: Use an icon or visible label that communicates sidebar expand and collapse in both states. Keep an accessible name, expanded state and keyboard operation. Related to F-025 and NFR-004.
+- Acceptance criteria: Use an icon or visible label that communicates sidebar expand and collapse in both states. Keep an accessible name, expanded state and keyboard operation. Related to F-025 and NFR-004.
 
 ### F-038 — Exploratory Data Analysis
 
@@ -244,10 +244,10 @@ The original GridSearch item is covered by F-013.
 
 ### F-040 — Make the EDA numeric column picker readable and selectable in bulk
 
-- Status: Proposed
+- Status: Done
 - Priority: P1
 - Rationale: Numeric column checkboxes become hard to scan when a dataset has many features.
-- Proposed acceptance criteria (REQ-020, NFR-004): Keep exact names readable in a structured, keyboard-accessible picker with search and a selection count. Add Select all and Clear selection where multiple columns are allowed. Select all includes all eligible columns when the current analysis budget permits it. Explain the limit when it does not and let the user choose a valid subset.
+- Acceptance criteria: [REQ-020 and NFR-004](requirements.md#second-interface-redesign-acceptance-criteria). Search and bulk actions apply in both correlation pickers. The list preserves exact names and supports the maximum 100-column upload. Select all depends on the active analysis limit.
 
 ### F-041 — Keep the analysis position and restore the last result per analysis
 
@@ -325,6 +325,24 @@ F-008 verified scoped API downloads (F-003), export logging (F-020) and the affe
 | F-060 | Decision boundary visualization | Plot binary or multiclass prediction regions with labeled samples using a fitted pipeline. Keep final test samples behind explicit testing. | F-012, F-013. Define a conditional two-feature slice for larger inputs, representative fixed values, categorical axes and compute bounds. | Proposed |
 | F-061 | Extended Grid Search visualization | Explore evaluated combinations, conditional slices and interactions through bounded tables and heatmaps. | F-013. Determine treatment of failed combinations, metric selection and result payload limits. | Proposed |
 | F-062 | Learning curves | Compare training and validation scores across training-set sizes with fold-safe resampling. | F-012. Additional fits need a separate budget. Define size schedules, stratification and uncertainty display. | Proposed |
+
+### F-063 — Automate browser workflows and visual regression checks
+
+- Status: Proposed
+- Priority: TBD
+- Rationale: Repeatable browser checks would catch navigation, overflow and layout regressions across portfolio workflows.
+- Proposed acceptance criteria (NFR-004, NFR-007): Evaluate browser automation with synthetic datasets and deterministic application states. Cover classification and regression, keyboard navigation, validation, execution, downloads and representative viewport widths. Define baseline approval and artifact retention before adding visual checks to CI.
+
+## Second interface redesign
+
+| ID | Summary and rationale | Acceptance criteria | Priority | Status |
+|---|---|---|---|---|
+| F-064 | Contextual validation and analytical disclosures reduce repeated details and make long workspaces navigable. | [REQ-007, NFR-004](requirements.md#second-interface-redesign-acceptance-criteria) | P0 | Done |
+| F-065 | Compact manual lists and bounded ranges make F-013 grids practical to configure. | [REQ-015, REQ-022](requirements.md#second-interface-redesign-acceptance-criteria) | P0 | Done |
+| F-066 | Promote final evaluation and allow it from Results to clarify the transition from training to testing. | [REQ-012, REQ-021](requirements.md#second-interface-redesign-acceptance-criteria) | P0 | Done |
+| F-067 | Establish a stronger visual hierarchy and three selectable light themes for F-009. | [NFR-004](requirements.md#second-interface-redesign-acceptance-criteria) | P0 | Done |
+| F-068 | Logarithmic Grid Search generation makes regularization values on different scales easier to configure. | Define endpoints and point counts, preview bounded explicit values, and retain the existing API validation. | TBD | Proposed |
+| F-069 | Full Dark Mode extends the theme options for low-light use. | Cover the whole application and every semantic and chart state with verified contrast. | TBD | Proposed |
 
 ## New entry template
 

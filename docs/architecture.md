@@ -56,6 +56,12 @@ Preserve existing engine APIs where practical.
 
 The frontend API client uses the relative `/api` prefix. In development, the browser sends requests to Vite, which forwards them to FastAPI on `127.0.0.1:8000`. Static hosting needs an HTML fallback for routed pages and an equivalent API proxy.
 
+The frontend design system extends the existing React view and CSS layers. Shared workspace, form and table styles consume semantic tokens in `frontend/src/styles/theme.css`. The app uses one appearance preference for all routes and persists only its theme ID in local storage. Chart components receive the values already returned by the API and use stable analytical scales. Disclosure choices live above the current experiment tabs, separate from the draft and request payload. See the [design system](design/design-system.md).
+
+Grid Search parameter drafts keep independent manual and range settings. The UI generates explicit values with bounded decimal arithmetic and submits them through the existing `search_space` contract. Enabled incomplete grids block submission locally. The API validates the values and the full workload independently. Same-session duplication retains editor settings, including those preserved when a matching execution snapshot is accepted. Recovery after reload reconstructs manual lists from the effective values in the server snapshot.
+
+Training and Results use a shared final-evaluation view. The workspace execution monitor owns submission, polling and ambiguous-request reconciliation across routes. Its in-flight guard applies to both entry points. The existing final-test endpoint remains authoritative for eligibility and locking.
+
 ## Execution and analysis data flow
 
 1. FastAPI parses the CSV into a shared read-only dataset. A browser draft stores an explicit target, task, exclusions, split settings and candidate inputs. Setting the dataset default does not change submitted targets.

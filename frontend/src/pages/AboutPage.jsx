@@ -3,7 +3,7 @@ import packageInfo from '../../package.json';
 /** Present project facts backed by the package manifest and repository metadata. */
 export default function AboutPage() {
   return (
-    <div className="page-stack">
+    <div className="page-stack reference-page">
       <header className="page-heading">
         <div>
           <h1>About ML Workbench</h1>

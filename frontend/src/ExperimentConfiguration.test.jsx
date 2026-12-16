@@ -9,7 +9,7 @@ const first = { dataset_id: '945ed59f-3f00-435a-a744-031369ca56d8', filename: 'o
   row_count: 12, column_count: 2, original_size_bytes: 420, estimated_memory_bytes: 720, uploaded_at: '2026-12-14T10:00:00Z' };
 const second = { ...first, dataset_id: '67bf0809-e999-49be-8f02-d68a2d014606', filename: 'returns.csv', default_target: 'region' };
 const catalog = {
-  limits: { models: 8, preprocessing: 8 },
+  limits: { models: 8, preprocessing: 8, search_values: 30, grid_combinations: 500 },
   preprocessing: [{
     id: 'numerical_scaler', name: 'Numerical scaling', description: 'Choose a scale.',
     options: [
@@ -262,6 +262,48 @@ test('F-006 / REQ-007 cancels obsolete validation and exposes retryable network 
   expect(await screen.findByText('Ready for execution')).toBeTruthy();
 });
 
+test('F-064 keeps warning details with the candidate and preserves disclosure when following a review link', async () => {
+  const message = 'This option has no effect because there are no categorical features.';
+  setup({
+    options: () => Response.json({
+      ...catalog,
+      preprocessing: ['missing_categorical_values', 'categorical_encoding'].map((id, index) => ({
+        id, name: index ? 'Categorical encoding' : 'Categorical missing values',
+        description: 'Categorical settings.', options: [{ value: null, name: 'Disabled', description: 'Disabled.' }],
+      })),
+    }),
+    validate: (body) => {
+      const candidate = body.preprocessing[0];
+      const warning = (field) => ({
+        section: 'preprocessing', severity: 'warning', candidate_id: candidate?.id, field, code: 'noop', message,
+      });
+      return Response.json({ ready: Boolean(body.models.length), issues: candidate ? [
+        warning('missing_categorical_values'), warning('categorical_encoding'), warning('categorical_encoding'),
+      ] : [] });
+    },
+  });
+  await openDraft();
+  await addTree();
+  tab('Preprocessing');
+  fireEvent.click(await screen.findByRole('button', { name: 'Add preprocessing configuration' }));
+  await waitFor(() => expect(screen.getAllByText(message)).toHaveLength(2));
+  for (const label of ['Categorical missing values', 'Categorical encoding']) {
+    const field = screen.getByLabelText(label).closest('.parameter-field');
+    expect(within(field).getByText(message)).toBeTruthy();
+  }
+  fireEvent.click(screen.getByText('Preprocessing 1'));
+  expect(screen.getByText('2 warnings')).toBeTruthy();
+  tab('Training');
+  expect(screen.queryByText(message)).toBeNull();
+  const review = screen.getByRole('link', { name: 'Preprocessing · 2 warnings' });
+  expect(screen.getByRole('button', { name: 'Start training' }).disabled).toBe(false);
+  fireEvent.click(review);
+  const candidate = screen.getByRole('article', { name: 'Preprocessing 1' });
+  expect(candidate.querySelector('details').open).toBe(false);
+  fireEvent.click(within(candidate).getByText('Preprocessing 1'));
+  expect(within(candidate).getAllByText(message)).toHaveLength(2);
+});
+
 test('F-006 / REQ-005 loads the catalog with a retry after a backend error', async () => {
   let available = false;
   setup({ options: () => available ? Response.json(catalog) : new Response(null, { status: 503 }) });
@@ -290,6 +332,26 @@ test('F-006 / REQ-005 sends catalog-driven boolean and enumeration controls as J
   fireEvent.change(kernel, { target: { value: 'linear' } });
   await waitFor(() => expect(requests.at(-1)?.body.models.map((model) => model.parameters)).toEqual([
     { kernel: 'linear' }, { fit_intercept: false },
+  ]));
+  // Both categorical controls use catalog choices and preserve scalar types in search lists.
+  for (const [name, label, values] of [
+    ['Support vector regressor', 'Kernel', ['0', '1']],
+    ['Linear regression', 'Fit intercept', ['1', '0']],
+  ]) {
+    const article = screen.getByRole('article', { name });
+    const summary = article.querySelector('summary');
+    if (!summary.parentElement.open) fireEvent.click(summary);
+    const model = within(article);
+    fireEvent.click(model.getByText('Grid search', { selector: 'summary' }));
+    fireEvent.click(model.getByLabelText(`Search ${label}`));
+    for (const value of values) {
+      fireEvent.change(model.getByLabelText(`${label} search value`), { target: { value } });
+      fireEvent.click(model.getByRole('button', { name: 'Add', exact: true }));
+    }
+    expect(model.queryByText(/Input method for/)).toBeNull();
+  }
+  await waitFor(() => expect(requests.at(-1)?.body.models.map((model) => model.search_space)).toEqual([
+    { kernel: ['rbf', 'linear'] }, { fit_intercept: [false, true] },
   ]));
 });
 
@@ -344,17 +406,19 @@ test('F-029 reveals hidden missing selections in Training and keeps submission d
   expect(await screen.findByText('Configure your experiment')).toBeTruthy();
   expect(screen.queryByText('Select a target column.')).toBeNull();
   tab('Training');
-  expect(screen.getByText('Select a target column.')).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Start training' }).disabled).toBe(true);
+  fireEvent.click(screen.getByRole('link', { name: 'Data · 1 error' }));
+  expect(screen.getByText('Select a target column.')).toBeTruthy();
 });
 
-test('REQ-021 polls both stages, blocks stale drafts and locks after explicit final testing', async () => {
+test.each(['Training', 'Results'])('F-066 / REQ-021 confirms final testing from %s and keeps one submission across tabs', async (entry) => {
   const submitted = [];
   const tested = [];
   let runs = 0;
   let running;
   const completion = Promise.withResolvers();
   const final = Promise.withResolvers();
+  const acceptTest = Promise.withResolvers();
   setup({
     validate: (body) => Response.json({
       ready: Boolean(body.models.length), issues: [], combinations: body.models.length, train_rows: 9, test_rows: 3,
@@ -364,7 +428,7 @@ test('REQ-021 polls both stages, blocks stale drafts and locks after explicit fi
       if (url.endsWith('/test')) {
         tested.push({ url, body: JSON.parse(request.body) });
         running = { ...running, status: 'testing', completed: 0 };
-        return Response.json(running, { status: 202 });
+        return acceptTest.promise;
       }
       if (request.method === 'POST') {
         const input = JSON.parse(request.body);
@@ -417,9 +481,10 @@ test('REQ-021 polls both stages, blocks stale drafts and locks after explicit fi
   };
   await act(async () => completion.resolve(Response.json(running)));
   tab('Results');
-  expect(await screen.findByText(/Open Training to review candidate scores/)).toBeTruthy();
+  expect(await screen.findByText(/1 of 2 candidates trained successfully/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Run final test' }).disabled).toBe(false);
   expect(screen.queryByLabelText('Inspect candidate')).toBeNull();
-  fireEvent.click(screen.getByRole('link', { name: 'Open Training' }));
+  tab('Training');
   expect(screen.getByText('Training warning.')).toBeTruthy();
   const testButton = screen.getByRole('button', { name: 'Run final test' });
   const splitSeed = screen.getByLabelText('Split seed');
@@ -427,18 +492,30 @@ test('REQ-021 polls both stages, blocks stale drafts and locks after explicit fi
   fireEvent.change(splitSeed, { target: { value: '8' } });
   expect(testButton.disabled).toBe(true);
   expect(screen.getByText(/Training results are stale/)).toBeTruthy();
-  fireEvent.change(splitSeed, { target: { value: '7' } });
-  expect(screen.getByText(/can bias the estimated performance/)).toBeTruthy();
-  fireEvent.click(testButton);
+  tab('Results');
+  expect(screen.getByRole('button', { name: 'Run final test' }).disabled).toBe(true);
+  expect(screen.getByRole('link', { name: 'Open Training' })).toBeTruthy();
+  tab('Training');
+  fireEvent.change(screen.getByLabelText('Split seed'), { target: { value: '7' } });
+  if (entry === 'Results') tab('Results');
+  expect(screen.getByText(/Final testing locks this experiment/)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Run final test' }));
   const dialog = screen.getByRole('dialog', { name: 'Run final test?' });
   expect(within(dialog).getByText(/Only 1 of 2 candidates/)).toBeTruthy();
   expect(within(dialog).getByText(/experiment is read-only/)).toBeTruthy();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
   expect(tested).toHaveLength(0);
-  fireEvent.click(testButton);
-  fireEvent.click(screen.getByRole('button', { name: 'Confirm final test' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Run final test' }));
+  const confirm = screen.getByRole('button', { name: 'Confirm final test' });
+  fireEvent.click(confirm);
+  fireEvent.click(confirm);
+  tab(entry === 'Results' ? 'Training' : 'Results');
+  expect(screen.getByText('Submitting final test…')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Run final test' })).toBeNull();
+  tab('Training');
+  await act(async () => acceptTest.resolve(Response.json(running, { status: 202 })));
   expect(await screen.findByText('Testing fitted candidates')).toBeTruthy();
-  expect(splitSeed.matches(':disabled')).toBe(true);
+  expect(screen.getByLabelText('Split seed').matches(':disabled')).toBe(true);
   expect(tested).toEqual([{ url: `/api/executions/${submitted[0].execution_id}/test`,
     body: { configuration: submitted[0].configuration } }]);
   tab('Results');
@@ -478,21 +555,47 @@ test('REQ-021 confirms deletion of a trained dataset dependency with the fitted 
     && url.endsWith(`${first.dataset_id}?confirm_execution=fitted-execution`))).toBe(true);
 });
 
-test('REQ-014 and REQ-015 submit CV settings and preserve independent scalar grid values in model copies', async () => {
+test('F-065 submits effective values and preserves independent editor settings in model copies', async () => {
   const requests = setup();
   await openDraft();
   await addTree();
   const article = screen.getByRole('article', { name: 'Decision tree regressor' });
-  article.querySelector('details').open = true;
   const model = within(article);
-  const addValue = model.getByRole('button', { name: 'Add Maximum depth search value' });
-  fireEvent.click(addValue);
-  fireEvent.change(model.getByLabelText('Maximum depth search value 1'), { target: { value: '3' } });
-  fireEvent.click(addValue);
-  fireEvent.click(model.getByLabelText('Use no value for Maximum depth search value 2'));
+  fireEvent.click(model.getByText('Grid search', { selector: 'summary' }));
+  fireEvent.click(model.getByLabelText('Search Maximum depth'));
+  const input = model.getByLabelText('Maximum depth search value');
+  fireEvent.change(input, { target: { value: '3' } });
+  fireEvent.keyDown(input, { key: 'Enter' });
+  fireEvent.change(input, { target: { value: '3' } });
+  fireEvent.click(model.getByRole('button', { name: 'Add', exact: true }));
+  expect(model.getByRole('alert').textContent).toBe('This value is already in the search.');
+  fireEvent.click(model.getByLabelText('Include None for Maximum depth'));
   fireEvent.click(model.getByRole('button', { name: 'Copy model' }));
   const copy = within(screen.getByRole('article', { name: 'Decision tree regressor (Copy)' }));
-  fireEvent.change(copy.getByLabelText('Maximum depth search value 1'), { target: { value: '7' } });
+  fireEvent.click(copy.getByRole('button', { name: 'Edit Maximum depth value 3' }));
+  fireEvent.change(copy.getByLabelText('Maximum depth search value'), { target: { value: '7' } });
+  fireEvent.click(copy.getByRole('button', { name: 'Save value' }));
+  const mode = copy.getByLabelText('Input method for Maximum depth');
+  fireEvent.change(mode, { target: { value: 'range' } });
+  tab('Training');
+  expect(screen.getByRole('button', { name: 'Start training' }).disabled).toBe(true);
+  expect(screen.getByRole('link', { name: 'Models · 1 error' })).toBeTruthy();
+  tab('Models');
+  const editor = within(screen.getByRole('article', { name: 'Decision tree regressor (Copy)' }));
+  expect(editor.getByLabelText('Input method for Maximum depth').value).toBe('range');
+  for (const [label, value] of [['Start', '2'], ['Stop (exclusive)', '6'], ['Step', '2']]) {
+    fireEvent.change(editor.getByLabelText(label), { target: { value } });
+  }
+  expect(within(editor.getByRole('list', { name: 'Generated values' })).getAllByRole('listitem')
+    .map((item) => item.textContent)).toEqual(['2', '4', 'None']);
+  fireEvent.change(editor.getByLabelText('Input method for Maximum depth'), { target: { value: 'manual' } });
+  expect(editor.getByRole('button', { name: 'Edit Maximum depth value 7' })).toBeTruthy();
+  fireEvent.change(editor.getByLabelText('Input method for Maximum depth'), { target: { value: 'range' } });
+  expect(editor.getByLabelText('Step').value).toBe('2');
+  fireEvent.click(editor.getByLabelText('Search Maximum depth'));
+  await waitFor(() => expect(requests.at(-1)?.body.models[0].search_space).toEqual({}));
+  expect(requests.at(-1).body.models[0].parameters.max_depth).toBe(20);
+  fireEvent.click(editor.getByLabelText('Search Maximum depth'));
   tab('Training');
   fireEvent.change(screen.getByLabelText('Validation strategy'), { target: { value: 'cv' } });
   fireEvent.change(screen.getByLabelText('CV folds'), { target: { value: '3' } });
@@ -503,8 +606,9 @@ test('REQ-014 and REQ-015 submit CV settings and preserve independent scalar gri
     strategy: 'cv', folds: 3, shuffle: false, seed: 42, selection_metric: 'r2_score',
   }));
   expect(requests.at(-1).body.models.map((item) => item.search_space)).toEqual([
-    { max_depth: [7, null] }, { max_depth: [3, null] },
+    { max_depth: [2, 4, null] }, { max_depth: [3, null] },
   ]);
+  expect(requests.at(-1).body.models.every((item) => !('search_editor' in item))).toBe(true);
 });
 
 test('F-038 distinguishes analysis loading, success, empty and request errors', async () => {
@@ -531,6 +635,13 @@ test('F-038 distinguishes analysis loading, success, empty and request errors', 
     observations: 9, points: [[1, 2]], sampled: true, correlations: [], frequencies: [], box: [],
   } })));
   expect(await screen.findByText('Showing 1 of 9 valid pairs (sampled).')).toBeTruthy();
+  const disclosure = screen.getByText('Explore relationships and distributions').closest('summary');
+  fireEvent.click(disclosure);
+  expect(disclosure.parentElement.open).toBe(false);
+  fireEvent.click(disclosure);
+  expect(disclosure.parentElement.open).toBe(true);
+  expect(screen.getByText('Showing 1 of 9 valid pairs (sampled).')).toBeTruthy();
+  expect(requests).toBe(1);
   fireEvent.click(screen.getByRole('button', { name: 'Run analysis' }));
   expect(await screen.findByText('Analysis is busy.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Run analysis' }));

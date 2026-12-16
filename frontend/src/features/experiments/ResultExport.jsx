@@ -61,7 +61,7 @@ export default function ResultExport({ executionId, resultId }) {
       {initiated && <p role="status">Started {initiated} download.</p>}
       {error && <p className="configuration-notice" data-severity="error" role="alert">{error}</p>}
       <p className="muted">Pipeline predicts from raw features. Preprocessing transforms those features into the input expected by the model. Configuration is JSON with settings and metadata.</p>
-      <p className="muted">Fitted ZIP bundles include loading instructions. Load Joblib files only from trusted sources. Fitted artifacts may retain training samples.</p>
+      <p className="muted">Fitted ZIP bundles include loading instructions. <strong>Load Joblib files only from trusted sources.</strong> Fitted artifacts may retain training samples.</p>
     </section>
   );
 }

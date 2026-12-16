@@ -26,8 +26,8 @@ export default function ExperimentsPage() {
         <button className="button button-primary"
           onClick={() => navigate(`/experiments/${createExperiment()}/data`)}>New Experiment</button>
       </header>
-      <section className="panel" aria-label="Experiment inventory">
-        <div className="form-grid">
+      <section className="panel inventory-panel" aria-label="Experiment inventory">
+        <div className="form-grid inventory-filters">
           <label className="field">Search experiments
             <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
           </label>
@@ -45,10 +45,10 @@ export default function ExperimentsPage() {
         </div>
         {visible.length > 0 ? (
           <div className="table-scroll" tabIndex={0} role="region" aria-label="Experiment inventory table">
-            <table className="data-table">
+            <table className="data-table experiment-table">
               <caption className="visually-hidden">Experiment drafts</caption>
               <thead><tr>
-                <th scope="col">Name</th><th scope="col">Dataset</th><th scope="col">Task</th>
+                <th scope="col">Name</th><th scope="col">Dataset</th><th scope="col">Target</th><th scope="col">Task</th>
                 <th scope="col">Status</th><th scope="col">Modified</th><th scope="col">Actions</th>
               </tr></thead>
               <tbody>
@@ -60,8 +60,9 @@ export default function ExperimentsPage() {
                       <td>{resident?.filename || entry.datasetName || '—'}
                         {inventory && entry.datasetId && !resident && <span className="muted"> (unavailable)</span>}
                       </td>
+                      <td className="column-name">{entry.target || '—'}</td>
                       <td className="task-label">{entry.task || '—'}</td>
-                      <td><span className="badge task-label">{entry.execution?.status ?? "Draft"}</span></td>
+                      <td><span className="badge task-label" data-state={entry.execution?.status}>{entry.execution?.status ?? 'Draft'}</span></td>
                       <td><time dateTime={entry.updatedAt}>{formatTimestamp(entry.updatedAt)}</time></td>
                       <td><ExperimentActions experiment={entry} /></td>
                     </tr>

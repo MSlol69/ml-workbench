@@ -100,7 +100,7 @@ The local API provides the configuration catalog at `GET /api/options` and draft
 - [Architecture decisions](docs/decisions.md)
 - [Future database design](docs/database_design.md)
 
-Demo screenshots and a public demo link are planned. Only synthetic or appropriately licensed demonstration datasets should be published.
+See the [UI design system](docs/design/design-system.md) for the analytical workspace, the three local themes and the local design skill. Curated demo screenshots and public demo preparation remain part of the portfolio walkthrough. Use synthetic or appropriately licensed datasets for published demonstrations.
 
 
 ## Run an experiment in the browser
@@ -153,10 +153,10 @@ predictions = model.predict(preprocessing.transform(raw))
 
 1. Configure the dataset, target, candidate pipelines and holdout split.
 2. Keep **Holdout only** for a single training fit per candidate, or enable **Cross-Validation** in Training. Fold shuffling uses a seed independent of the holdout seed.
-3. For Grid Search, add lists of allowed search values in Models. Keep the remaining parameters fixed. Training shows the estimated number of fits before execution.
+3. For Grid Search, enable individual parameters in Models and add values manually or generate a numerical range. The stop is exclusive. Models shows combinations per preprocessing configuration, and Training shows experiment-wide combinations and planned fits.
 4. Choose **Train** and inspect training scores or cross-validation summaries. You can edit settings and retrain while the experiment is still editable. Dataset, target, task and holdout settings determine positional partitions. Changing candidates and preprocessing preserves those partitions.
 5. For a fitted grid, use the validation curves to compare training and validation scores and fold variability. Each curve fixes the other searched parameters to their best values. A gap can be a clue about generalization and depends on the metric and data.
-6. Confirm **Test** in Training to score the retained fits on the reserved samples. The accepted test locks configuration. Use **Duplicate & Edit** to start a separate experiment, and avoid using repeated test results to tune against the same partition.
+6. Confirm **Run final test** in Training or Results to score the retained fits on the reserved samples. The accepted test locks configuration. Use **Duplicate & Edit** to start a separate experiment, and avoid using repeated test results to tune against the same partition.
 7. Open **Results** for the test metrics and the four export types. The exported grid winner contains the fitted pipeline and both requested and effective parameters.
 
 Five folds, shuffle enabled and CV seed 42 are the defaults when using CV. Classification defaults to macro F1 (higher is better), and regression defaults to RMSE (lower is better). CV fits the entire pipeline in each fold. The final refit uses all training samples. The holdout test is scored only after explicit confirmation.
