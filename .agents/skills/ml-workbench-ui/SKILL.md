@@ -37,6 +37,16 @@ external design references.
 
 Create a restrained, professional analytical workspace.
 
+The owner considers the current interface sufficient for the MVP. During the
+temporary design freeze, prioritize verified defects, accessibility issues and
+targeted improvements to existing workflows. Revisit broader redesign work
+when the owner chooses to reopen that scope.
+
+Use Slate as the primary visual reference for future work. Retain Graphite and
+Neutral through shared components and tokens, with further palette investment
+focused on Slate. Use Slate as the visual foundation for a future dark theme
+(F-069). Changing the startup default is a separate proposal (F-071).
+
 Prioritize:
 
 - Clarity.
@@ -395,6 +405,7 @@ Use semantic HTML and native interactive elements where appropriate.
 Preserve or improve:
 
 - Keyboard navigation.
+- Touch operation, including access to full names and values.
 - Visible focus indicators.
 - Accessible names.
 - Form label associations.
@@ -424,7 +435,9 @@ Avoid layouts that depend on one specific monitor size.
 
 Verify representative desktop, tablet and mobile widths.
 
-Verify browser zoom and long-content behavior.
+Verify long-content behavior and actual browser zoom. Check at 200% when
+investigating clipping or overlap, including visibility of headings and keyboard
+focus under sticky navigation.
 
 ## Maintainability
 
