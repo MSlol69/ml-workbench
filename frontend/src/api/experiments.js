@@ -43,7 +43,7 @@ async function request(path, { accept, ...options } = {}) {
   return value;
 }
 
-const validStatus = (value) => ['running', 'completed', 'failed'].includes(value?.status);
+const validStatus = (value) => ['running', 'trained', 'testing', 'completed', 'failed'].includes(value?.status);
 const validDetail = (value) => validStatus(value) && value.snapshot?.configuration && Array.isArray(value.results);
 const validSummary = (value) => validStatus(value) && typeof value.execution_id === 'string'
   && typeof value.experiment_id === 'string';
@@ -54,6 +54,10 @@ export const listExecutions = (signal) => request('/executions', {
 });
 export const getExecution = (id, signal) => request(`/executions/${id}`, { signal, accept: validDetail });
 export const startExecution = (experimentId, body) => request(`/experiments/${experimentId}/executions`, {
+  method: 'POST', body, accept: validDetail,
+});
+/** Submit the same configuration for the explicit final evaluation. */
+export const testExecution = (executionId, body) => request(`/executions/${executionId}/test`, {
   method: 'POST', body, accept: validDetail,
 });
 export const renameStoredExperiment = (id, name) => request(`/experiments/${id}/name`, {

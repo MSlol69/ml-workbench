@@ -104,6 +104,11 @@ def test_fitted_exports_load_without_workbench_source(
         deadline = monotonic() + 10
         while (detail := client.get(url).json())["status"] == "running" and monotonic() < deadline:
             sleep(.02)
+        assert detail["status"] == "trained", detail
+        assert client.post(url + "/test", json={"configuration": detail["snapshot"]["configuration"]}).status_code == 202
+        deadline = monotonic() + 10
+        while (detail := client.get(url).json())["status"] == "testing" and monotonic() < deadline:
+            sleep(.02)
         assert detail["status"] == "completed", detail
         result_id = UUID(detail["results"][0]["result_id"])
         for kind in ("pipeline", "preprocessing", "model"):

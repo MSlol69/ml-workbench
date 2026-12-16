@@ -22,7 +22,7 @@ from sklearn.metrics import f1_score
 from sklearn.metrics import mean_absolute_error, r2_score, root_mean_squared_error
 import logging
 from sklearn.pipeline import Pipeline
-from backend.ml_engine.experiments import experiment_runner as runner_module
+from backend.ml_engine.experiments import model_selection
 
 @pytest.fixture
 def dataset() -> Dataset:
@@ -620,7 +620,7 @@ def test_pipeline_construction_failure_is_skipped(
         return build_pipeline(config, columns)
 
     monkeypatch.setattr(
-        runner_module,
+        model_selection,
         "build_pipeline",
         patched_build_pipeline,
     )

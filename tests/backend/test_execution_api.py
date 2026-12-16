@@ -64,14 +64,20 @@ def test_partial_results_idempotency_snapshot_and_cleanup(client: TestClient) ->
     deadline = monotonic() + 10
     while (run := client.get(run_url).json())["status"] == "running" and monotonic() < deadline:
         sleep(.02)
-    assert (run["status"], run["completed"], run["successful"], run["failed"]) == ("completed", 2, 1, 1)
-    assert [candidate["failure"] for candidate in run["results"]] == ["training", None]
-    assert len({candidate["result_id"] for candidate in run["results"]}) == 2
+    assert (run["status"], run["completed"], run["successful"], run["failed"]) == ("trained", 2, 1, 1)
+    assert [candidate["failure"] for candidate in run["training_results"]] == ["training", None]
+    assert len({candidate["result_id"] for candidate in run["training_results"]}) == 2
+    assert run["results"] == []
     assert [item["name"] for item in run["snapshot"]["features"]] == ["x", "colour"]
     assert run["snapshot"]["features"][0]["dtype"] == "int64"
     assert run["snapshot"]["resolved_models"][0]["parameters"]["max_depth"] == 20
-    assert client.post(path, json={**data, "execution_id": str(uuid4())}).status_code == 409
     assert client.patch(f"/api/datasets/{dataset_id}/target", json={"target": "x"}).status_code == 200
+    assert client.post(run_url + "/test", json={"configuration": data["configuration"]}).status_code == 202
+    assert wait_for_run(client, execution_id)["status"] == "completed"
+    tested = client.get(run_url).json()["results"]
+    assert [item["result_id"] for item in tested] == [run["training_results"][1]["result_id"]]
+    assert tested[0]["metrics"]
+    assert client.post(path, json={**data, "execution_id": str(uuid4())}).status_code == 409
     assert client.get(run_url).json()["snapshot"] == run["snapshot"]
     assert client.delete(f"/api/datasets/{dataset_id}").status_code == 409
     assert client.delete(f"/api/datasets/{dataset_id}", params={"confirm_execution": execution_id}).status_code == 204
@@ -112,9 +118,13 @@ def export_path(client: TestClient) -> tuple[str, str, str]:
         },
     })
     assert response.status_code == 202, response.text
-    assert wait_for_run(client, execution_id)["status"] == "completed"
     base = f"/api/executions/{execution_id}"
-    failed, successful = client.get(base).json()["results"]
+    assert wait_for_run(client, execution_id)["status"] == "trained"
+    assert client.post(base + "/test", json={"configuration": response.json()["snapshot"]["configuration"]}).status_code == 202
+    assert wait_for_run(client, execution_id)["status"] == "completed"
+    detail = client.get(base).json()
+    failed = detail["training_results"][0]
+    successful, = detail["results"]
     assert failed["failure"] and successful["metrics"]
     return experiment_id, f"{base}/results/{successful['result_id']}/export", f"{base}/results/{failed['result_id']}/export"
 
@@ -168,6 +178,10 @@ def test_req013_export_scope(client: TestClient, export_path: tuple[str, str, st
         "execution_id": other_execution, "name": "Separate experiment", "configuration": snapshot["configuration"],
     })
     assert response.status_code == 202
+    assert wait_for_run(client, other_execution)["status"] == "trained"
+    assert client.post(f"/api/executions/{other_execution}/test", json={
+        "configuration": snapshot["configuration"],
+    }).status_code == 202
     assert wait_for_run(client, other_execution)["status"] == "completed"
     paths = (
         failed_path, path.replace(execution_id, str(uuid4())),
@@ -289,7 +303,7 @@ def wait_for_run(client: TestClient, execution_id: str) -> dict[str, object]:
         response = client.get(path)
         assert response.status_code == 200
         payload = TypeAdapter(dict[str, object]).validate_python(response.json())
-        if payload["status"] != "running":
+        if payload["status"] not in ("running", "testing"):
             return payload
         sleep(.02)
     pytest.fail("The worker did not report a terminal status.")
@@ -334,6 +348,8 @@ def test_running_progress_blocks_deletion_and_capacity(client: TestClient, monke
         }).status_code == 429
     finally:
         release.set()
+    assert wait_for_run(client, identifier)["status"] == "trained"
+    assert client.post(f"/api/executions/{identifier}/test", json={"configuration": configuration}).status_code == 202
     assert wait_for_run(client, identifier)["status"] == "completed"
     run = client.get(f"/api/executions/{identifier}").json()
     result = run["results"][0]
@@ -377,12 +393,14 @@ def test_all_failures_remain_retryable_and_invalid_split_rejected(client: TestCl
     identifier = str(request["execution_id"])
     failed = wait_for_run(client, identifier)
     assert failed["status"] == "failed"
-    result = client.get(f"/api/executions/{identifier}").json()["results"][0]
+    result = client.get(f"/api/executions/{identifier}").json()["training_results"][0]
     assert result["failure"] == "training"
     assert "sample" not in result["message"]
     configuration["excluded_columns"] = ["text"]
     retry_id = str(uuid4())
     assert client.post(path, json={**request, "execution_id": retry_id}).status_code == 202
+    assert wait_for_run(client, retry_id)["status"] == "trained"
+    assert client.post(f"/api/executions/{retry_id}/test", json={"configuration": configuration}).status_code == 202
     assert wait_for_run(client, retry_id)["status"] == "completed"
 
 def test_json_budget_rejects_oversized_configuration(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -410,5 +428,5 @@ def test_artifact_budget_returns_safe_resource_failure(client: TestClient, monke
     })
     assert response.status_code == 202
     assert wait_for_run(client, identifier)["status"] == "failed"
-    result = client.get(f"/api/executions/{identifier}").json()["results"][0]
-    assert result["failure"] == "resource" and result["metrics"] is None
+    result = client.get(f"/api/executions/{identifier}").json()["training_results"][0]
+    assert result["failure"] == "resource" and not result["effective_parameters"]

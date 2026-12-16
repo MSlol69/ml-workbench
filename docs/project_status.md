@@ -39,6 +39,13 @@ Documentation snapshot: 2026-12-16. Current verification uses the local Windows 
 - Exported artifacts reproduced predictions and preprocessing outputs in an isolated Python process outside the checkout. The same three cases passed in a separate compatible virtual environment for Raw regression and dense and sparse classification. The classification checks include unseen categories and missing input values.
 - Headless Chrome exercised CSV upload, candidate setup, training, comparison sorting with mouse and keyboard and all four real downloads for a lower-ranked classification and regression candidate. Downloaded files matched the inspected IDs and reproduced the selected holdout scores in a separate virtual environment. Model cards and Results reflow passed at 1440, 1024, 768, 390 and 320 CSS pixels and at 2? visual zoom. Wide and narrow export panels were visually inspected.
 
+## Iterative training and final evaluation (F-012 and F-013)
+
+- Training retains a fitted candidate and training or validation scores. The latest matching execution may enter final testing once after explicit confirmation. Only Results publishes held-out scores and exports. Grid metadata distinguishes requested settings from the refitted estimator and keeps a concise training summary.
+- Full local checks passed with 284 pytest cases, 52 Vitest cases, the Vite build, both strict mypy checks across 78 files, Python dependency consistency and an isolated npm lockfile install. npm audit reported zero advisories. The existing Starlette/HTTPX and logistic convergence warnings remain. Hosted CI and a Python advisory scan were not run.
+- Chrome verified all three workflows through actual pipeline downloads, including retraining with an unchanged partition digest, stale-test prevention, CV parameters, a two-dimensional grid and keyboard curve selection. Model and Training layouts were checked at 1440, 1024, 768, 390 and 320 CSS pixels and at 2x visual zoom. Downloaded predictions reproduced final test metrics in a separate Python environment. The Grid Search model and preprocessing exports also reproduced the complete pipeline predictions when loaded separately.
+- CSV dtypes continue to be inferred as part of the uploaded dataset schema. Holdout labels support input checks and classification stratification. The fitted preprocessing, parameter selection, refit and validation scores use training samples only. Exposing full-dataset EDA and selecting models repeatedly on inspected test results can still bias model choice.
+
 ## Typing debt
 
 F-022 reduced the repository-wide strict audit from 191 findings to five. F-002 closed the last five findings and restored full checking across 49 files. After F-006 both checks cover all 55 Python files, with no findings, file exclusions or silent import overrides in the project configuration.
@@ -47,7 +54,7 @@ F-022 reduced the repository-wide strict audit from 191 findings to five. F-002 
 
 ## Planned work
 
-Docker packaging, the experiment report proposal, cross-validation, GridSearchCV and persistence.
+Portfolio polish, Docker packaging, experiment reports and persistence.
 
 ## Current risks / open checks
 
@@ -59,4 +66,4 @@ Docker packaging, the experiment report proposal, cross-validation, GridSearchCV
 
 ## Immediate next action
 
-Implement F-012 cross-validation on the training partition, then F-013 bounded hyperparameter search. Preserve a separate untouched test partition.
+Continue F-009 with a verified portfolio walkthrough of holdout, CV and grid search. F-026 can reuse the separate validation and final test summaries for experiment reports.

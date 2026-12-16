@@ -111,3 +111,12 @@ Running and completed experiments lock training settings. Duplicate & Edit copie
 - Column-header buttons control table sorting and indicate the active direction through the header's sort state. The chart selector remains independent. The individual result stays associated with its stable result ID across sort changes.
 - Download Pipeline is the primary export action. Model and preprocessing are independently usable when paired with compatible inputs. Configuration is versioned JSON. The export request captures execution and result IDs, handles binary or JSON attachments, and delegates file delivery to the browser. Download feedback identifies initiation, and pending work is scoped to the current selection.
 - Editable model cards put new candidates first. Copy model keeps the estimator and parameters in an independently editable candidate. The UI generates available display names and the backend validates names, including case-insensitive conflicts.
+
+
+## Model selection and final evaluation (F-012 and F-013)
+
+Training owns the validation strategy, split settings, server-calculated workload, sortable training and validation results, grid summaries and validation curves. Model cards own fixed parameter values and independently editable search lists. A candidate's search list is copied with the draft and preserved separately from effective fitted parameters.
+
+A training snapshot stays identifiable after edits. The Test action is available when it matches the current draft and has successful fits. Confirmation describes the final test partition and permanent lock. Pending and completed final testing use the authoritative execution status, including after reload. Results displays only final test evaluation and related exports.
+
+Validation curves read existing fold means and standard deviations. A multidimensional grid is filtered at all other values from the best combination, and unavailable points remain gaps. Numerical axes preserve value spacing. Categorical and nullable values use discrete positions. A difference between training and validation curves is evidence to inspect in context.

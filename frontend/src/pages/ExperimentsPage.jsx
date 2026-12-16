@@ -36,6 +36,8 @@ export default function ExperimentsPage() {
               <option value="all">All statuses</option>
               <option value="draft">Draft</option>
               <option value="running">Running</option>
+              <option value="trained">Trained</option>
+              <option value="testing">Testing</option>
               <option value="completed">Completed</option>
               <option value="failed">Failed</option>
             </select>

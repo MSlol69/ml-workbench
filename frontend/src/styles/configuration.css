@@ -110,3 +110,18 @@
 .configuration-issues [data-severity="error"],
 .configuration-notice[data-severity="error"] { color: var(--danger); background: var(--danger-soft); }
 .configuration-issues [data-severity="warning"] { color: var(--warning); background: var(--warning-soft); }
+/* Let search controls wrap inside model cards on narrow screens. */
+.grid-editor > summary, .grid-values > legend {
+  font-weight: 600;
+}
+
+.grid-editor > .candidate-grid, .grid-value {
+  margin-block: var(--space-3);
+}
+
+.grid-values {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
+}

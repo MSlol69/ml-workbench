@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router';
 
 import ActionDialog from '../../components/ActionDialog';
-import { isLocked, MAX_EXPERIMENT_NAME, useWorkspace } from '../../state/WorkspaceContext';
+import { isBusy, isLocked, MAX_EXPERIMENT_NAME, useWorkspace } from '../../state/WorkspaceContext';
 
 /** Reuse the same management actions on the overview and in the active workspace. */
 export default function ExperimentActions({ experiment, openAfterDelete = false }) {
@@ -13,7 +13,7 @@ export default function ExperimentActions({ experiment, openAfterDelete = false 
 
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const active = experiment.submissionUncertain || experiment.submitting || experiment.execution?.status === 'running';
+  const active = isBusy(experiment);
 
   async function rename(event) {
     event.preventDefault();

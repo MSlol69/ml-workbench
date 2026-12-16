@@ -2,9 +2,11 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from math import prod
 from typing import Literal
 
 from backend.ml_engine.experiments.holdout import holdout_rows
+from backend.ml_engine.experiments.model_selection import make_cv_splits, metric_names
 from backend.ml_engine.datasets.validation import (
     DatasetValidationError,
     get_feature_types,
@@ -13,7 +15,9 @@ from backend.ml_engine.datasets.validation import (
 )
 
 from ..core.dataset_store import StoredDataset
-from ..core.limits import MAX_COMBINATIONS
+from ..core.limits import (
+    EXPENSIVE_FIT_THRESHOLD, MAX_COMBINATIONS, MAX_CV_FOLDS, MAX_GRID_COMBINATIONS, MAX_PLANNED_FITS,
+)
 from ..schemas.experiment_configuration import (
     Candidate,
     ConfigurationValidation,
@@ -21,6 +25,7 @@ from ..schemas.experiment_configuration import (
     PreprocessingCandidate,
     PreprocessingField,
     ValidationIssue,
+    Workload,
 )
 from .configuration_catalog import MODELS, PREPROCESSING_VALUES, parameter_issues
 
@@ -42,12 +47,13 @@ class FeatureProfile:
     missing_categorical: bool
     train_rows: int | None
     test_rows: int | None
+    smallest_fit: int | None
 
 
 def _validate_data(
     config: ExperimentConfiguration, entry: StoredDataset | None, issues: list[ValidationIssue],
 ) -> FeatureProfile | None:
-    """Check all parsed data and collect shape and missingness facts when possible."""
+    """Validate labels for the holdout and inspect features on training rows."""
     if config.dataset_id is None:
         issues.append(ValidationIssue(
             section="data", code="dataset_required", message="Select an uploaded dataset.", field="dataset_id",
@@ -78,8 +84,6 @@ def _validate_data(
     try:
         features, target = entry.dataset.get_features_target(config.target, config.excluded_columns)
         validate_target(features, target, config.task)
-        column_types = get_feature_types(features)
-        require_observed_features(features)
     except DatasetValidationError as error:
         if error.code in {"no_features", "target_excluded", "unknown_exclusion", "no_feature_values", "unsupported_features"}:
             field = "dataset_id"
@@ -94,20 +98,41 @@ def _validate_data(
         ))
         return None
 
-    train_rows = test_rows = None
+    train_rows = test_rows = smallest_fit = None
     # F-006 clients without split settings retain their configuration-only preflight.
-    if "split" in config.model_fields_set:
+    if "split" in config.model_fields_set or "validation" in config.model_fields_set:
         try:
             train, test = holdout_rows(target, config.task, config.split.test_size, config.split.seed)
             train_rows, test_rows = len(train), len(test)
+            smallest_fit = train_rows
+            features = features.iloc[train]
         except DatasetValidationError as error:
             issues.append(ValidationIssue(section="training", code=error.code, message=str(error), field="test_size"))
+            return None
+        settings = config.validation
+        if settings.strategy == "cv" and settings.folds <= MAX_CV_FOLDS:
+            try:
+                splits = make_cv_splits(target.iloc[train], config.task, settings.folds, settings.shuffle, settings.seed)
+                smallest_fit = min(len(fit) for fit, _ in splits)
+            except ValueError as error:
+                issues.append(ValidationIssue(
+                    section="training", code="infeasible_cv", field="folds",
+                    message=str(error),
+                ))
+
+    try:
+        column_types = get_feature_types(features)
+        require_observed_features(features)
+    except DatasetValidationError as error:
+        issues.append(ValidationIssue(section="data", code=error.code, message=str(error), field="dataset_id"))
+        return None
 
     numerical = column_types["numerical"]
     categorical = column_types["categorical"]
     return FeatureProfile(
         train_rows=train_rows,
         test_rows=test_rows,
+        smallest_fit=smallest_fit,
         numerical=bool(numerical),
         categorical=bool(categorical),
         missing_numerical=any(features[column].isna().any() for column in numerical),
@@ -168,6 +193,12 @@ def _validate_models(
                         "Select a model for the current task or remove this candidate.",
             ))
         problems = list(parameter_issues(definition.option, candidate.parameters))
+        for key, values in candidate.search_space.items():
+            for value in values:
+                problem = next(parameter_issues(definition.option, {key: value}), None)
+                if problem is not None:
+                    problems.append(problem)
+                    break
         for code, field, message in problems:
             issues.append(ValidationIssue(
                 section="models", code=code, candidate_id=candidate.id, field=field, message=message,
@@ -178,13 +209,16 @@ def _validate_models(
             (candidate.parameters.get(parameter.id, parameter.default)
              for parameter in definition.option.parameters if parameter.id == "n_neighbors"), None,
         )
-        if entry is not None and isinstance(neighbors, int) and (
-            neighbors > profile.train_rows if profile is not None and profile.train_rows is not None else neighbors >= entry.row_count
+        neighbor_values = candidate.search_space.get("n_neighbors", [neighbors])
+        fit_limit = profile.smallest_fit if profile else None
+        if entry is not None and any(
+            isinstance(value, int) and value > (fit_limit if fit_limit is not None else entry.row_count - 1)
+            for value in neighbor_values
         ):
             issues.append(ValidationIssue(
                 section="models", code="neighbors_exceed_training_rows", candidate_id=candidate.id,
                 field="n_neighbors",
-                message="Choose at most as many neighbors as there are training samples.",
+                message="Choose at most as many neighbors as there are samples in the smallest training partition.",
             ))
 
 
@@ -242,6 +276,62 @@ def _preprocessing_warnings(
             ))
 
 
+def _validate_workload(config: ExperimentConfiguration, issues: list[ValidationIssue]) -> Workload:
+    """Count all planned fits and enforce the local selection budget."""
+    settings = config.validation
+    cv = settings.strategy == "cv"
+    steps = max(1, len(config.preprocessing))
+    pipelines = len(config.models) * steps
+    grid_sizes = [
+        prod(len(values) for values in model.search_space.values())
+        for model in config.models if model.search_space
+    ]
+    grid_combinations = steps * sum(grid_sizes)
+    cv_fits = settings.folds * (grid_combinations + steps * (len(config.models) - len(grid_sizes))) if cv else 0
+    total_fits = cv_fits + pipelines
+    if pipelines > MAX_COMBINATIONS:
+        issues.append(ValidationIssue(
+            section="training", code="combination_limit",
+            message=f"Reduce the number of candidate combinations to {MAX_COMBINATIONS} or fewer.",
+        ))
+    if cv and settings.folds > MAX_CV_FOLDS:
+        issues.append(ValidationIssue(
+            section="training", code="cv_fold_limit", field="folds",
+            message=f"Choose at most {MAX_CV_FOLDS} folds.",
+        ))
+    if settings.selection_metric is not None and (
+        not cv or (config.task is not None and settings.selection_metric not in metric_names(config.task))
+    ):
+        issues.append(ValidationIssue(
+            section="training", code="invalid_selection_metric", field="selection_metric",
+            message="Select a cross-validation metric supported by the current task.",
+        ))
+    if grid_sizes and not cv:
+        issues.append(ValidationIssue(
+            section="training", code="grid_requires_cv", field="strategy",
+            message="Enable cross-validation to search a parameter grid.",
+        ))
+    if max(grid_sizes, default=0) > MAX_GRID_COMBINATIONS:
+        issues.append(ValidationIssue(
+            section="training", code="grid_combination_limit",
+            message=f"Reduce each candidate grid to {MAX_GRID_COMBINATIONS} combinations or fewer.",
+        ))
+    if total_fits > MAX_PLANNED_FITS:
+        issues.append(ValidationIssue(
+            section="training", code="planned_fit_limit",
+            message=f"Reduce the workload to {MAX_PLANNED_FITS} fits or fewer.",
+        ))
+    elif total_fits >= EXPENSIVE_FIT_THRESHOLD:
+        issues.append(ValidationIssue(
+            severity="warning", section="training", code="expensive_workload",
+            message=f"This configuration plans {total_fits:,} fits and may take a long time.",
+        ))
+    return Workload(
+        pipelines=pipelines, grid_combinations=grid_combinations, cv_fits=cv_fits,
+        final_refits=pipelines, total_fits=total_fits, max_fits=MAX_PLANNED_FITS,
+    )
+
+
 def validate_configuration(
     config: ExperimentConfiguration, entry: StoredDataset | None,
 ) -> ConfigurationValidation:
@@ -258,14 +348,9 @@ def validate_configuration(
     profile = _validate_data(config, entry, issues)
     _validate_preprocessing(config, profile, issues)
     _validate_models(config, entry, issues, profile)
-    combinations = len(config.models) * max(1, len(config.preprocessing))
-    if combinations > MAX_COMBINATIONS:
-        issues.append(ValidationIssue(
-            section="training", code="combination_limit",
-            message=f"Reduce the number of candidate combinations to {MAX_COMBINATIONS} or fewer.",
-        ))
+    workload = _validate_workload(config, issues)
     return ConfigurationValidation(
         ready=all(issue.severity != "error" for issue in issues), issues=issues,
         train_rows=profile.train_rows if profile else None, test_rows=profile.test_rows if profile else None,
-        combinations=combinations,
+        combinations=workload.pipelines, workload=workload,
     )

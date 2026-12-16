@@ -30,7 +30,7 @@ const catalog = {
 };
 
 /** Mount the complete routed workspace and intercept documented HTTP boundaries. */
-function setup({ validate, options, execution, statistics, analysis } = {}) {
+function setup({ validate, options, execution, statistics, analysis, executions } = {}) {
   const requests = [];
   let datasets = [first, second];
   vi.stubGlobal('fetch', vi.fn(async (url, request) => {
@@ -39,7 +39,7 @@ function setup({ validate, options, execution, statistics, analysis } = {}) {
     if (execution && (url.startsWith('/api/executions/') || url.endsWith('/executions') && url !== '/api/executions')) {
       return execution(url, request);
     }
-    if (url === '/api/executions') return Response.json([]);
+    if (url === '/api/executions') return Response.json(executions ?? []);
     if (url === '/api/health') return Response.json({ status: 'ok' });
     if (url === '/api/options') return options ? options() : Response.json(catalog);
     if (url === '/api/datasets') return Response.json({
@@ -48,7 +48,7 @@ function setup({ validate, options, execution, statistics, analysis } = {}) {
       limits: { max_rows: 100000, max_columns: 100, max_cells: 1000000, max_file_bytes: 1024 },
     });
     if (url.startsWith('/api/datasets/')) {
-      const dataset = datasets.find((entry) => url.endsWith(entry.dataset_id));
+      const dataset = datasets.find((entry) => url.split('?')[0].endsWith(entry.dataset_id));
       if (!dataset) return Response.json({ detail: 'Dataset unavailable.' }, { status: 404 });
       if (request?.method === 'DELETE') {
         datasets = datasets.filter((entry) => entry !== dataset);
@@ -348,31 +348,40 @@ test('F-029 reveals hidden missing selections in Training and keeps submission d
   expect(screen.getByRole('button', { name: 'Start training' }).disabled).toBe(true);
 });
 
-test('F-007 polls real candidate progress across routes and locks the submitted split', async () => {
+test('REQ-021 polls both stages, blocks stale drafts and locks after explicit final testing', async () => {
   const submitted = [];
+  const tested = [];
   let runs = 0;
   let running;
   const completion = Promise.withResolvers();
+  const final = Promise.withResolvers();
   setup({
     validate: (body) => Response.json({
       ready: Boolean(body.models.length), issues: [], combinations: body.models.length, train_rows: 9, test_rows: 3,
+      workload: { pipelines: 2, grid_combinations: 0, cv_fits: 0, final_refits: 2, total_fits: 2, max_fits: 100 },
     }),
     execution: (url, request) => {
+      if (url.endsWith('/test')) {
+        tested.push({ url, body: JSON.parse(request.body) });
+        running = { ...running, status: 'testing', completed: 0 };
+        return Response.json(running, { status: 202 });
+      }
       if (request.method === 'POST') {
         const input = JSON.parse(request.body);
         submitted.push(input);
         running = {
           execution_id: input.execution_id, experiment_id: url.split('/')[3], name: input.name,
-          status: 'running', total: 1, completed: 0, failed: 0, successful: 0, elapsed: 0.1,
+          status: 'running', total: 2, completed: 0, failed: 0, successful: 0, elapsed: 0.1,
           current: { model_name: 'Decision tree regressor', preprocessing_name: 'Raw input' },
           snapshot: {
             configuration: input.configuration, filename: 'orders.csv', dataset_rows: 12, features: [{ name: 'region' }],
             train_rows: 9, test_rows: 3, created_at: '2026-12-15T10:00:00Z', resolved_models: [],
           },
-          results: [],
+          results: [], training_results: [],
         };
         return Response.json(running, { status: 202 });
       }
+      if (running?.status === 'testing') return final.promise;
       runs += 1;
       if (runs === 1) return Promise.reject(new Error('offline'));
       return completion.promise;
@@ -380,34 +389,122 @@ test('F-007 polls real candidate progress across routes and locks the submitted 
   });
   await openDraft();
   await addTree();
+  fireEvent.click(screen.getByRole('button', { name: 'Copy model' }));
   tab('Training');
   fireEvent.change(screen.getByLabelText('Test fraction'), { target: { value: '0.25' } });
   fireEvent.change(screen.getByLabelText('Split seed'), { target: { value: '7' } });
   const start = screen.getByRole('button', { name: 'Start training' });
   await waitFor(() => expect(start.disabled).toBe(false));
+  expect(screen.getByText('2 / 100')).toBeTruthy();
   fireEvent.click(start);
   fireEvent.click(start);
-  expect(await screen.findByText(/0 \/ 1 completed/)).toBeTruthy();
+  expect(await screen.findByText(/0 \/ 2 completed/)).toBeTruthy();
   expect(submitted).toHaveLength(1);
   expect(submitted[0].configuration.split).toEqual({ test_size: .25, seed: 7 });
   expect(screen.getByLabelText('Test fraction').matches(':disabled')).toBe(true);
   expect(await screen.findByText(/Progress is temporarily unavailable/)).toBeTruthy();
   tab('Data');
   await waitFor(() => expect(runs).toBeGreaterThan(1), { timeout: 2500 });
-  const model = submitted[0].configuration.models[0];
-  await act(async () => completion.resolve(Response.json({
-    ...running, status: 'completed', successful: 1, completed: 1, current: null,
+  const [model, failed] = submitted[0].configuration.models;
+  running = {
+    ...running, status: 'trained', successful: 1, failed: 1, completed: 2, current: null,
+    training_results: [
+      { result_id: 'stable-result', model_id: model.id, model_name: model.name, preprocessing_name: 'Raw input',
+        duration: .1, training_metrics: { mean_absolute_error: 0.5 }, warnings: ['Training warning.'] },
+      { result_id: 'failed-result', model_id: failed.id, model_name: failed.name, preprocessing_name: 'Raw input',
+        duration: .1, failure: 'fit', message: 'Candidate could not fit.' },
+    ],
+  };
+  await act(async () => completion.resolve(Response.json(running)));
+  tab('Results');
+  expect(await screen.findByText(/Open Training to review candidate scores/)).toBeTruthy();
+  expect(screen.queryByLabelText('Inspect candidate')).toBeNull();
+  fireEvent.click(screen.getByRole('link', { name: 'Open Training' }));
+  expect(screen.getByText('Training warning.')).toBeTruthy();
+  const testButton = screen.getByRole('button', { name: 'Run final test' });
+  const splitSeed = screen.getByLabelText('Split seed');
+  expect(splitSeed.matches(':disabled')).toBe(false);
+  fireEvent.change(splitSeed, { target: { value: '8' } });
+  expect(testButton.disabled).toBe(true);
+  expect(screen.getByText(/Training results are stale/)).toBeTruthy();
+  fireEvent.change(splitSeed, { target: { value: '7' } });
+  expect(screen.getByText(/can bias the estimated performance/)).toBeTruthy();
+  fireEvent.click(testButton);
+  const dialog = screen.getByRole('dialog', { name: 'Run final test?' });
+  expect(within(dialog).getByText(/Only 1 of 2 candidates/)).toBeTruthy();
+  expect(within(dialog).getByText(/experiment is read-only/)).toBeTruthy();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(tested).toHaveLength(0);
+  fireEvent.click(testButton);
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm final test' }));
+  expect(await screen.findByText('Testing fitted candidates')).toBeTruthy();
+  expect(splitSeed.matches(':disabled')).toBe(true);
+  expect(tested).toEqual([{ url: `/api/executions/${submitted[0].execution_id}/test`,
+    body: { configuration: submitted[0].configuration } }]);
+  tab('Results');
+  expect(screen.getByText(/final test is running/)).toBeTruthy();
+  await act(async () => final.resolve(Response.json({
+    ...running, status: 'completed', successful: 1, failed: 0, total: 1, completed: 1, current: null,
     results: [{ result_id: 'stable-result', model_id: model.id, model_name: model.name, preprocessing_name: 'Raw input',
       duration: .1, metrics: { mean_absolute_error: 1, root_mean_squared_error: 1, r2_score: null } }],
   })));
-  tab('Results');
-  expect(await screen.findByRole('heading', { name: 'Execution results' })).toBeTruthy();
-  expect(screen.getByLabelText('Inspect candidate').value).toBe('stable-result');
+  expect((await screen.findByLabelText('Inspect candidate')).value).toBe('stable-result');
   fireEvent.click(screen.getByRole('button', { name: 'Duplicate & Edit' }));
   expect(await screen.findByRole('heading', { name: 'Experiment 1 (Copy)' })).toBeTruthy();
   tab('Training');
   expect(screen.getByLabelText('Test fraction').matches(':disabled')).toBe(false);
   expect(screen.getByLabelText('Test fraction').value).toBe('0.25');
+});
+
+test('REQ-021 confirms deletion of a trained dataset dependency with the fitted execution ID', async () => {
+  const trained = {
+    execution_id: 'fitted-execution', experiment_id: 'trained-experiment', name: 'Fitted draft',
+    status: 'trained', results: [], training_results: [],
+    snapshot: { filename: first.filename, configuration: {
+      dataset_id: first.dataset_id, target: 'amount', task: 'regression', excluded_columns: [],
+      models: [], preprocessing: [], split: { test_size: .25, seed: 42 },
+    } },
+  };
+  setup({ executions: [trained], execution: () => Response.json(trained) });
+  await screen.findAllByText('Fitted draft');
+  fireEvent.click(screen.getByRole('link', { name: /Uploaded Data/ }));
+  const dataset = within((await screen.findByText('orders.csv')).closest('tr'));
+  fireEvent.click(dataset.getByRole('button', { name: 'Delete' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Delete dataset' }));
+  expect(dialog.getByText('Fitted draft')).toBeTruthy();
+  fireEvent.click(dialog.getByRole('button', { name: 'Delete dataset' }));
+  await waitFor(() => expect(screen.queryByText('orders.csv')).toBeNull());
+  expect(fetch.mock.calls.some(([url, request]) => request?.method === 'DELETE'
+    && url.endsWith(`${first.dataset_id}?confirm_execution=fitted-execution`))).toBe(true);
+});
+
+test('REQ-014 and REQ-015 submit CV settings and preserve independent scalar grid values in model copies', async () => {
+  const requests = setup();
+  await openDraft();
+  await addTree();
+  const article = screen.getByRole('article', { name: 'Decision tree regressor' });
+  article.querySelector('details').open = true;
+  const model = within(article);
+  const addValue = model.getByRole('button', { name: 'Add Maximum depth search value' });
+  fireEvent.click(addValue);
+  fireEvent.change(model.getByLabelText('Maximum depth search value 1'), { target: { value: '3' } });
+  fireEvent.click(addValue);
+  fireEvent.click(model.getByLabelText('Use no value for Maximum depth search value 2'));
+  fireEvent.click(model.getByRole('button', { name: 'Copy model' }));
+  const copy = within(screen.getByRole('article', { name: 'Decision tree regressor (Copy)' }));
+  fireEvent.change(copy.getByLabelText('Maximum depth search value 1'), { target: { value: '7' } });
+  tab('Training');
+  fireEvent.change(screen.getByLabelText('Validation strategy'), { target: { value: 'cv' } });
+  fireEvent.change(screen.getByLabelText('CV folds'), { target: { value: '3' } });
+  fireEvent.click(screen.getByLabelText('Shuffle folds'));
+  expect(screen.getByLabelText('CV seed').disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText('Selection metric'), { target: { value: 'r2_score' } });
+  await waitFor(() => expect(requests.at(-1)?.body.validation).toEqual({
+    strategy: 'cv', folds: 3, shuffle: false, seed: 42, selection_metric: 'r2_score',
+  }));
+  expect(requests.at(-1).body.models.map((item) => item.search_space)).toEqual([
+    { max_depth: [7, null] }, { max_depth: [3, null] },
+  ]);
 });
 
 test('F-038 distinguishes analysis loading, success, empty and request errors', async () => {

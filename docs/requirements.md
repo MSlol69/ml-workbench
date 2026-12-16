@@ -16,12 +16,12 @@ Deliver a browser-based workbench for supervised classification and regression e
 | REQ-004 | Configure preprocessing | A user can configure numeric scaling, numerical/categorical missing-value handling and categorical encoding from supported options, including no-op where appropriate. Multiple valid configurations can be evaluated; unknown options are rejected. Unsupported feature dtypes are handled explicitly rather than silently discarded. |
 | REQ-005 | Configure models | A user can select one or more supported estimators and set exposed hyperparameters through validated inputs. Invalid names or values are rejected; arbitrary executable objects/code are not accepted through the API. |
 | REQ-006 | Configure split | A valid test fraction and random seed determine the train/test split. All candidates in an experiment use the same partition. The target is not included in features. Preprocessing is fitted on training data only. Invalid or infeasible splits yield clear errors. |
-| REQ-007 | Run experiment | Each selected model/preprocessing combination is attempted, with a default no-op configuration if none is chosen. Every success returns metrics and a retrievable fitted pipeline. Individual failures do not erase successful results; failures are visible with a safe explanation. All-failure and no-model cases return explicit errors. |
-| REQ-008 | Evaluate classification | Successful candidates report accuracy, macro precision, macro recall and macro F1 on held-out data. Test fixtures establish expected values independently of implementation; zero-division behavior is defined as zero. |
-| REQ-009 | Evaluate regression | Successful candidates report MAE, RMSE and R² on held-out data. Undefined or non-finite metrics are represented explicitly and never presented as valid scores. |
+| REQ-007 | Train candidates | Train every model/preprocessing combination on the training partition. Keep successful fitted pipelines and training or validation metrics with safe candidate-level failure information. Final test metrics require explicit evaluation under REQ-021. |
+| REQ-008 | Evaluate classification | Explicit final testing reports accuracy, macro precision, macro recall and macro F1 on held-out data. Test fixtures establish expected values independently of implementation; zero-division behavior is defined as zero. |
+| REQ-009 | Evaluate regression | Explicit final testing reports MAE, RMSE and R² on held-out data. Undefined or non-finite metrics are represented explicitly and never presented as valid scores. |
 | REQ-010 | Compare results | Display model and preprocessing names, metrics and stable result identifiers within an experiment. Sort higher-is-better metrics descending and error metrics ascending; provide a chart and table. Changing the sort order does not change the result-to-pipeline association. |
-| REQ-011 | Export selected result | Every successful scoped execution/result pair offers a fitted pipeline, fitted estimator, fitted preprocessing (identity for Raw input), and versioned configuration JSON. Include immutable configuration, schema, metrics and runtime metadata. Artifacts reload independently in a compatible trusted environment. Reject unavailable or mismatched IDs. Keep generation independent of transport, file destination and store implementation. |
-| REQ-012 | Browser workflow | A user can complete upload, target/configuration selection, training, comparison and download without using Python or the API manually. Loading, error, empty and success states are shown. |
+| REQ-011 | Export selected result | Every successful scoped final test result offers a fitted pipeline, fitted estimator, fitted preprocessing (identity for Raw input), and versioned configuration JSON. Include immutable configuration, schema, metrics and runtime metadata. Artifacts reload independently in a compatible trusted environment. Reject unavailable or mismatched IDs. Keep generation independent of transport, file destination and store implementation. |
+| REQ-012 | Browser workflow | A user can complete upload, target/configuration selection, training and validation comparison, explicit final testing and download without using Python or the API manually. Loading, error, empty and success states are shown. |
 | REQ-013 | Experiment isolation | Results and downloaded artifacts are associated with their originating experiment/session; stale or mismatched identifiers are rejected. Do not expose one user's data to another. The initial storage model may be temporary and single-user if documented and deployment is restricted accordingly. |
 | REQ-017 | Manage shared datasets | The API lists available datasets, returns metadata, preview and storage usage, and lets the user delete datasets. Uploads exceeding capacity preserve existing datasets. |
 | REQ-018 | Manage independent experiment drafts | Create, rename, duplicate and delete drafts with stable identities. Each draft preserves its own dataset, target and task while navigating the workspace. |
@@ -64,8 +64,8 @@ These describe the first upload slice. F-025 supersedes its single-dataset brows
 - **REQ-018, NFR-004.** Reject duplicate names case-insensitively and generate unique copy names. Reveal blocking issues after relevant edits or entering Training. Untouched drafts receive neutral guidance while all blocking rules remain enforced.
 
 
-- **REQ-006–010, REQ-012–013.** Validate again on submission. Expose candidate combination counts, split fraction, seed, execution status, results and safe structured failures. A run with any successful candidate is completed. A run where all candidates fail returns to an editable, retryable state.
-- **REQ-013.** Store an immutable execution snapshot with dataset identity and metadata, feature schema, explicit target and task, preprocessing, actual estimator parameters, holdout settings, timestamp and relevant runtime versions. Bind results and artifacts to their execution. Lock training-relevant settings during running and after completion. Allow renaming and a Duplicate & Edit action that creates a draft without results or artifacts.
+- **REQ-006–010, REQ-012–013.** Validate again on submission. Expose candidate combination counts, split fraction, seed, execution status, results and safe structured failures. A successful training run is trained and editable. A run where all candidates fail remains retryable. Final testing locks configuration.
+- **REQ-013.** Store an immutable execution snapshot with dataset identity and metadata, feature schema, explicit target and task, preprocessing, actual estimator parameters, holdout settings, timestamp and relevant runtime versions. Bind results and artifacts to their execution. Lock configuration during active operations and permanently once final testing is accepted. Allow renaming and a Duplicate & Edit action that creates a draft without results or artifacts.
 - **REQ-013, REQ-017–018.** Confirm explicit dataset deletion with the names of affected completed experiments and the loss of their results and artifacts. The backend owns the cascade. Protect in-flight runs from concurrent deletion, preserve records after failed or cancelled deletion, and handle unexpected dataset disappearance explicitly. Keep affected drafts editable and identifiable.
 
 ## Non-functional requirements
@@ -83,17 +83,21 @@ These describe the first upload slice. F-025 supersedes its single-dataset brows
 
 ## Post-MVP scope
 
-| ID | Requirement | Preliminary acceptance direction |
+| ID | Requirement | Acceptance criteria |
 | --- | --- | --- |
 | REQ-014 | Cross-validation | Reproducible folds, preprocessing fitted inside each fold, reported mean and variability, task-appropriate splitting. A final holdout is reserved for unbiased evaluation when tuning. |
 | REQ-015 | Hyperparameter search | Support validated parameter grids and scoring using GridSearchCV; tune on training folds only, keep final evaluation separate, enforce search limits, and retain best fitted pipeline and parameters. |
 | REQ-016 | Experiment history | Persist experiment settings/results with appropriate ownership, retention and deletion; retrieve them without rerunning training. MySQL is the planned candidate, not an MVP dependency. |
+| REQ-021 | Explicit final testing | Only accept Test for the latest matching trained execution. Lock the experiment when Test is accepted, score existing pipelines on the reserved samples, and publish final results separately. |
+| REQ-022 | Training workload and validation curves | Show bounded planned fits before dispatch. Plot scored grid slices with effective parameters, the original metric units, fold variability and unavailable combinations. |
 
-### Proposed CV and final test presentation
+### F-012 and F-013 acceptance criteria
 
-- **REQ-014–015 (F-012/F-013).** Use training-fold scores to choose parameters and evaluate the selected, refitted pipeline on the untouched test partition. Identify CV metrics and final holdout metrics as **Cross Validation Results** and **Test Results** in the browser.
-- **F-026.** Include the same final Test Results in the exported experiment report as on the website. Label any included CV context separately.
-- **Open layout decision.** Consider showing interim CV results in Training while execution is in progress, and showing completed test evaluation in Results.
+- **REQ-014.** Optional KFold or StratifiedKFold on the training partition. The same seeded fold indices apply to each candidate. Fit preprocessing within each fold and record metric means, standard deviations and fold scores. Holdout-only training may show training metrics.
+- **REQ-015.** Bounded, catalog-validated candidate grids require CV. Support mixed fixed and searched values, rank finite selection scores with the correct direction, and retain the best pipeline refitted on the entire training partition. Record requested and effective parameters separately.
+- **REQ-021.** Train and Test are separate operations. Test accepts only the latest successfully trained execution matching the submitted current configuration. Accepting Test locks the experiment until deletion or API restart. Evaluate existing pipelines on the same untouched partition without fitting. Keep final metrics and exports scoped to the tested result.
+- **REQ-022.** Show an authoritative fit budget and conditional validation curves using existing search scores. Vary one parameter while fixing the others at the best combination, expose unavailable scores, and use actual parameter and metric units.
+- **F-026.** Future reports may consume separate validation and final test summaries.
 
 ## Validation and change process
 

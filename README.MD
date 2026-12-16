@@ -4,7 +4,7 @@ ML Workbench is a Python-based machine learning project being developed into a w
 
 ## Project status
 
-**In development — local training and results available.** Upload CSVs, explore the training partition, configure candidates and compare holdout results. Pipeline download is tracked in F-008.
+**Local ML workbench.** Upload CSVs, train and compare candidates, optionally tune on training folds, and explicitly evaluate on a held-out test partition before exporting.
 
 ### Existing engine capabilities
 
@@ -105,7 +105,7 @@ Demo screenshots and a public demo link are planned. Only synthetic or appropria
 
 ## Run an experiment in the browser
 
-Upload a CSV, create an experiment and choose its dataset, task and target in Data. Inspect the training partition's column statistics and relationships before selecting features. Add one or more models and optional preprocessing configurations, review the holdout in Training and start the run. Results presents sortable metrics, computation time, individual evaluation charts and safe descriptions of failed combinations. Duplicate & Edit copies a configuration into a separate draft.
+Upload a CSV, create an experiment and choose its dataset, task and target in Data. Inspect the training partition's column statistics and relationships before selecting features. Add one or more models and optional preprocessing configurations, review the holdout in Training and start training. Inspect training or validation scores, then confirm the final test. Results presents sortable final test metrics, computation time, individual evaluation charts and safe descriptions of failed combinations. Duplicate & Edit copies a configuration into a separate draft.
 
 Accepted executions and fitted pipelines are held by the local API process. Reloading the browser recovers accepted runs. Restarting the API clears uploads, executions and pipelines. The [architecture](docs/architecture.md#configurable-local-budgets) documents environment settings, analysis conventions and retention.
 
@@ -147,3 +147,18 @@ predictions = model.predict(preprocessing.transform(raw))
 ```
 
 **Only load trusted artifacts and bundled Python modules.** Joblib uses pickle-based serialization, which can execute arbitrary code when loaded. Fitted objects can retain training samples, especially nearest-neighbor estimators. Share artifacts accordingly. Exports omit raw CSV contents and prediction arrays from metadata. The web API is intended for a single local user. Deleting the experiment, deleting a referenced dataset with confirmation or restarting the API makes future downloads unavailable. Files already downloaded remain on disk.
+
+
+### Select models before final test evaluation
+
+1. Configure the dataset, target, candidate pipelines and holdout split.
+2. Keep **Holdout only** for a single training fit per candidate, or enable **Cross-Validation** in Training. Fold shuffling uses a seed independent of the holdout seed.
+3. For Grid Search, add lists of allowed search values in Models. Keep the remaining parameters fixed. Training shows the estimated number of fits before execution.
+4. Choose **Train** and inspect training scores or cross-validation summaries. You can edit settings and retrain while the experiment is still editable. Dataset, target, task and holdout settings determine positional partitions. Changing candidates and preprocessing preserves those partitions.
+5. For a fitted grid, use the validation curves to compare training and validation scores and fold variability. Each curve fixes the other searched parameters to their best values. A gap can be a clue about generalization and depends on the metric and data.
+6. Confirm **Test** in Training to score the retained fits on the reserved samples. The accepted test locks configuration. Use **Duplicate & Edit** to start a separate experiment, and avoid using repeated test results to tune against the same partition.
+7. Open **Results** for the test metrics and the four export types. The exported grid winner contains the fitted pipeline and both requested and effective parameters.
+
+Five folds, shuffle enabled and CV seed 42 are the defaults when using CV. Classification defaults to macro F1 (higher is better), and regression defaults to RMSE (lower is better). CV fits the entire pipeline in each fold. The final refit uses all training samples. The holdout test is scored only after explicit confirmation.
+
+The workload counts one final fit per pipeline plus folds times parameter combinations for CV. Fit count does not estimate runtime. The API validates the workload and limits before dispatch. See [architecture](docs/architecture.md#configurable-local-budgets) for local overrides.

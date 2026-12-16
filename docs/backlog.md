@@ -29,8 +29,8 @@ P0 marks the highest priority, and the roadmap identifies which items gate the f
 | F-009 | Portfolio polish and demonstration | P0 | Planned | NFR-004, 007; UI polish, README, demo dataset, screenshots, verified walkthrough |
 | F-010 | Continuous integration and packaging | P0 | In progress | NFR-003, NFR-007, NFR-008; GitHub Actions for test and type checks, reproducible Docker packaging later |
 | F-011 | Public demo deployment | P1 | Planned | NFR-005, 007; only after safe resource limits, isolation and hosting review |
-| F-012 | Cross-validation | P0 | Proposed | REQ-014; fold-safe preprocessing, separate CV and test results, proposed phase 6.1 |
-| F-013 | Grid search / hyperparameter optimization | P0 | Proposed | REQ-015; depends on F-012, automates manual parameter comparison within compute limits |
+| F-012 | Cross-validation | P0 | Done | REQ-014; fold-safe preprocessing, separate CV and test results, phase 6.1 |
+| F-013 | Grid search / hyperparameter optimization | P0 | Done | REQ-015; depends on F-012, automates manual parameter comparison within compute limits |
 | F-014 | Experiment history and persistence | P2 | Deferred | REQ-016; ownership, retrieval, deletion, retention |
 | F-015 | Advanced ML visualizations, e.g. SHAP | TBD | Proposed | Example idea from planning, not approved for implementation; assess value, model compatibility and compute cost first |
 
@@ -76,13 +76,12 @@ P0 marks the highest priority, and the roadmap identifies which items gate the f
 ### F-012 — Cross-validation
 
 - Rationale: Estimate candidate performance across several training folds before choosing a configuration. The final test partition stays untouched during selection.
-- Proposed acceptance criteria (REQ-014): Use reproducible task-appropriate folds, fit preprocessing within each fold and report the mean and spread of scores. Present **Cross Validation Results** and **Test Results** as separate views, with the latter based on the refitted selected pipeline and the untouched test partition.
-- Open design: Show interim CV scores in Training while the run is active. Show final Test Results on the website after evaluation, with the Results tab as the default proposal. Confirm exact tab placement during design.
+- Acceptance criteria (REQ-014, REQ-021): Use shared reproducible folds, fit preprocessing within each training fold, and show fold scores and summaries in Training. Retain the full training fit for explicit final evaluation in Results.
 
 ### F-013 — Grid search / hyperparameter optimization
 
 - Rationale: Creating and comparing parameter variants manually amounts to a manual grid search and is inefficient.
-- Proposed acceptance criteria (REQ-015): Run a bounded GridSearchCV over validated parameter grids and score choices on F-012's training folds. Report the selected parameters and selection metric, refit on the full training partition and evaluate on the untouched test partition. Keep CV scores and test metrics visibly separate. Pass the execution's test results to F-026 for reporting.
+- Acceptance criteria (REQ-015, REQ-022): Evaluate catalog-validated parameter grids with the shared folds and selection metric, retain the best training refit and expose phase-specific results. Count fits before execution and plot conditional slices through existing results. Future reports may consume concise training and test summaries.
 
 ## Migrated items from the previous README
 
@@ -317,6 +316,15 @@ The original GridSearch item is covered by F-013.
 | F-058 | User-configurable resource limits | Adapt upload, storage, analysis and training budgets to available hardware. | Build on existing MLWB_ startup settings. Show effective limits and defaults, validate local overrides, provide a reset to defaults and document which changes need a restart. Confirm the adjustable limits and configuration interface during design. Related to NFR-005 and F-033. | TBD | Proposed |
 
 F-008 verified scoped API downloads (F-003), export logging (F-020) and the affected Results layout (F-036). Browser exports for classification and regression reproduced the selected candidates' held-out results in a separate Python environment. F-026 can reuse the selected-result metadata builder. F-056 can reuse serialization via a caller-owned file destination. Both remain Proposed. See [F-008 criteria](requirements.md#f-008-export-acceptance-criteria).
+
+## Proposed model selection extensions
+
+| ID | Idea | Rationale and acceptance direction | Dependencies and open questions | Status |
+| --- | --- | --- | --- | --- |
+| F-059 | Individual candidate training progress | Report actual candidate and phase events with planned fits and measured completions where observable. | F-012, F-013. Use public APIs only. GridSearchCV has no simple per-fit callback, so precise progress requires an explicit supported execution design. | Proposed |
+| F-060 | Decision boundary visualization | Plot binary or multiclass prediction regions with labeled samples using a fitted pipeline. Keep final test samples behind explicit testing. | F-012, F-013. Define a conditional two-feature slice for larger inputs, representative fixed values, categorical axes and compute bounds. | Proposed |
+| F-061 | Extended Grid Search visualization | Explore evaluated combinations, conditional slices and interactions through bounded tables and heatmaps. | F-013. Determine treatment of failed combinations, metric selection and result payload limits. | Proposed |
+| F-062 | Learning curves | Compare training and validation scores across training-set sizes with fold-safe resampling. | F-012. Additional fits need a separate budget. Define size schedules, stratification and uncertainty display. | Proposed |
 
 ## New entry template
 

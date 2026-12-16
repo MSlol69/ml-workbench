@@ -2,16 +2,13 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { BarChart, displayNumber, Matrix, ScatterPlot } from '../charts/Plots';
+import { lowerIsBetterMetrics, metricsByTask } from '../../state/experimentConfiguration';
 import ResultExport from './ResultExport';
 
-const metricsByTask = {
-  classification: { accuracy: 'Accuracy', precision: 'Macro precision', recall: 'Macro recall', f1score: 'Macro F1' },
-  regression: { mean_absolute_error: 'MAE', root_mean_squared_error: 'RMSE', r2_score: 'R²' },
-};
-const lowerIsBetter = new Set(['mean_absolute_error', 'root_mean_squared_error', 'duration']);
 const textColumns = new Set(['model_name', 'preprocessing_name']);
 const nameOrder = new Intl.Collator(undefined, { sensitivity: 'base' });
-const initialDirection = (key) => textColumns.has(key) || lowerIsBetter.has(key) ? 'ascending' : 'descending';
+const initialDirection = (key) => textColumns.has(key) || lowerIsBetterMetrics.has(key) || key === 'duration'
+  ? 'ascending' : 'descending';
 
 /** Keep unavailable values last and preserve results' stable identity during sorting. */
 export function sortResults(records, key, direction = initialDirection(key)) {
@@ -46,11 +43,15 @@ function historicalLabels(results) {
 /** Isolate result-specific controls from other executions and editable retry settings. */
 export default function Results({ experiment }) {
   const run = experiment.execution;
-  if (!run || run.status === 'running') return (
+  if (run?.status !== 'completed') return (
     <section className="panel">
-      <h2>Results</h2>
-      <p className="empty-state">{experiment.executionError ?? (run ? 'Results will be available when training finishes.'
-        : 'Train this experiment to compare model results.')}</p>
+      <h2>Final test results</h2>
+      <p className="empty-state">{experiment.executionError ?? {
+        running: 'Training is in progress. Run the final test from Training when it finishes.',
+        trained: 'Open Training to review candidate scores and run the final test.',
+        testing: 'The final test is running. Results will be available when it finishes.',
+        failed: 'Training failed. Open Training to review candidate failures.',
+      }[run?.status] ?? 'Train this experiment and run the final test to compare model results.'}</p>
       <Link to={`/experiments/${experiment.id}/training`} className="button">Open Training</Link>
     </section>
   );
@@ -87,7 +88,7 @@ function ExecutionResults({ run }) {
   return (
     <div className="page-stack results-page">
       <section className="panel">
-        <h2>Execution results</h2>
+        <h2>Final test results</h2>
         <dl className="metric-summary">
           <div><dt>Attempted</dt><dd>{run.completed} / {run.total}</dd></div>
           <div><dt>Succeeded</dt><dd>{run.successful}</dd></div>
@@ -165,7 +166,8 @@ function ExecutionResults({ run }) {
 /** Resolve data from the immutable snapshot using the result's candidate identifiers. */
 function ResultDetail({ result, snapshot, metrics }) {
   const model = snapshot.configuration.models.find((item) => item.id === result.model_id);
-  const parameters = snapshot.resolved_models.find((item) => item.candidate_id === result.model_id)?.parameters ?? {};
+  const parameters = result.effective_parameters
+    ?? snapshot.resolved_models.find((item) => item.candidate_id === result.model_id)?.parameters ?? {};
   const steps = snapshot.configuration.preprocessing.find((item) => item.id === result.preprocessing_id);
   const stepLabels = {
     numerical_scaler: 'Numeric scaling', missing_numerical_values: 'Numeric missing values',

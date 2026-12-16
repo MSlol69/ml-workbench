@@ -3,6 +3,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { fetchOptions, validateConfiguration } from '../api/configuration';
 
 export const MAX_MODEL_NAME = 120;
+export const DEFAULT_VALIDATION = { strategy: 'holdout', folds: 5, shuffle: true, seed: 42, selection_metric: null };
+export const metricsByTask = {
+  classification: { accuracy: 'Accuracy', precision: 'Macro precision', recall: 'Macro recall', f1score: 'Macro F1' },
+  regression: { mean_absolute_error: 'MAE', root_mean_squared_error: 'RMSE', r2_score: 'R²' },
+};
+export const lowerIsBetterMetrics = new Set(['mean_absolute_error', 'root_mean_squared_error']);
 const modelNameKey = (name) => name.trim().toLowerCase();
 
 /** Allocate a display name against the current draft, reserving room for any suffix. */
@@ -36,7 +42,7 @@ export function parameterDefaults(model) {
 }
 
 /** Serialize only editable training settings, with an explicit null for unselected data fields. */
-export function configurationBody({ datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed }) {
+export function configurationBody({ datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed, validation }) {
   return JSON.stringify({
     dataset_id: datasetId || null,
     target: target || null,
@@ -44,8 +50,23 @@ export function configurationBody({ datasetId, target, task, preprocessing, mode
     excluded_columns: excludedColumns,
     split: { test_size: testSize, seed },
     preprocessing,
-    models,
+    models: models.map((model) => ({ ...model, search_space: model.search_space ?? {} })),
+    validation: { ...DEFAULT_VALIDATION, ...validation },
   });
+}
+
+/** Match JSON objects without treating property insertion order as a training edit. */
+export function configurationMatches(experiment, accepted) {
+  const normalize = (configuration) => ({
+    ...configuration,
+    validation: { ...DEFAULT_VALIDATION, ...configuration.validation },
+    models: configuration.models.map((model) => ({ ...model, search_space: model.search_space ?? {} })),
+  });
+  const canonical = (value) => JSON.stringify(normalize(value), (_key, item) => {
+    if (!item || Array.isArray(item) || typeof item !== 'object') return item;
+    return Object.fromEntries(Object.keys(item).sort().map((key) => [key, item[key]]));
+  });
+  return canonical(JSON.parse(configurationBody(experiment))) === canonical(accepted);
 }
 
 /** Retrieve catalog controls once for the current route workspace and allow a fresh attempt. */
@@ -72,15 +93,17 @@ export function useConfigurationOptions(enabled) {
 export function useConfigurationValidation(experiment, datasetMissing, offline, refreshVersion) {
   const [settled, setSettled] = useState(null);
   const [attempt, setAttempt] = useState(0);
-  const { datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed } = experiment;
+  const { datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed, validation } = experiment;
   const invalidSplit = !Number.isFinite(testSize) || testSize <= 0 || testSize >= 1
     || !Number.isInteger(seed) || seed < 0 || seed > 2 ** 32 - 1;
+  const invalidCV = validation?.strategy === 'cv' && (!Number.isInteger(validation.folds) || validation.folds < 2
+    || !Number.isInteger(validation.seed) || validation.seed < 0 || validation.seed > 2 ** 32 - 1);
   const request = useMemo(() => ({
-    body: configurationBody({ datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed }),
-  }), [datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed, datasetMissing, offline, refreshVersion, attempt]);
+    body: configurationBody({ datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed, validation }),
+  }), [datasetId, target, task, preprocessing, models, excludedColumns, testSize, seed, validation, datasetMissing, offline, refreshVersion, attempt]);
 
   useEffect(() => {
-    if (offline || invalidSplit) return;
+    if (offline || invalidSplit || invalidCV) return;
     const controller = new AbortController();
     const timer = setTimeout(() => {
       validateConfiguration(request.body, controller.signal).then(
@@ -96,14 +119,19 @@ export function useConfigurationValidation(experiment, datasetMissing, offline, 
       clearTimeout(timer);
       controller.abort();
     };
-  }, [request, offline, invalidSplit]);
+  }, [request, offline, invalidSplit, invalidCV]);
 
   // Use object identity so even an edit followed by a revert needs its own fresh result.
   const current = !offline && settled?.request === request ? settled : null;
-  const serverIssues = invalidSplit ? [{
+  const localSettingsIssues = invalidSplit ? [{
     section: 'training', severity: 'error', code: 'invalid_split',
     message: 'Enter a test fraction between 0 and 1 and a whole seed from 0 to 4,294,967,295.',
-  }] : (current?.issues ?? []);
+  }] : [];
+  if (invalidCV) localSettingsIssues.push({
+    section: 'training', severity: 'error', code: 'invalid_cv',
+    message: 'Enter at least two whole CV folds and a whole CV seed from 0 to 4,294,967,295.',
+  });
+  const serverIssues = [...localSettingsIssues, ...(current?.issues ?? [])];
   // Keep the API authoritative for validation while showing ordinary name conflicts before debounce.
   const localIssues = modelNameIssues(models).filter((local) => !serverIssues.some((server) =>
     server.section === local.section && server.candidate_id === local.candidate_id && server.field === local.field));
@@ -111,10 +139,11 @@ export function useConfigurationValidation(experiment, datasetMissing, offline, 
   const ready = Boolean(current?.ready && datasetId && target && task && models.length && !datasetMissing
     && issues.every((issue) => issue.severity !== 'error'));
   return {
-    status: offline ? 'unavailable' : (invalidSplit ? 'validated' : current?.status ?? 'pending'),
+    status: offline ? 'unavailable' : (invalidSplit || invalidCV ? 'validated' : current?.status ?? 'pending'),
     trainRows: current?.train_rows,
     testRows: current?.test_rows,
     combinations: current?.combinations,
+    workload: current?.workload,
     issues,
     ready,
     retry: () => setAttempt((previous) => previous + 1),

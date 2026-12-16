@@ -10,7 +10,7 @@ from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
 from backend.ml_engine.datasets.dataset import Dataset
 from backend.ml_engine.evaluation.evaluate import evaluate_models
-from backend.ml_engine.experiments import experiment_runner
+from backend.ml_engine.experiments import model_selection
 from backend.ml_engine.experiments.experiment import Experiment
 from backend.ml_engine.experiments.experiment_runner import ExperimentRunner
 from backend.ml_engine.models.model_config import ModelConfig
@@ -156,7 +156,7 @@ def test_req_006_candidates_share_partitions_and_repeat_with_fixed_seeds(
         heldout_indices.append(actual.index.tolist())
         return evaluate_models(actual, predicted, model_type)
 
-    monkeypatch.setattr(experiment_runner, "evaluate_models", observe_holdout)
+    monkeypatch.setattr(model_selection, "evaluate_models", observe_holdout)
     runner = ExperimentRunner(experiment)
     first = runner.run_experiment()
     second = runner.run_experiment()

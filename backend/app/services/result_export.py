@@ -1,6 +1,7 @@
 """Serialize a resolved result independently of storage and download delivery."""
 
 from dataclasses import dataclass
+from datetime import datetime
 from json import dumps
 from pathlib import Path
 from typing import Literal, Protocol
@@ -12,7 +13,7 @@ from sklearn.pipeline import Pipeline
 
 import ml_workbench_normalization
 
-from ..schemas.execution import CandidateResult, ExecutionSnapshot
+from ..schemas.execution import CandidateResult, ExecutionSnapshot, ResolvedModel, TrainingResult
 
 ExportKind = Literal["pipeline", "model", "preprocessing", "configuration"]
 
@@ -32,6 +33,8 @@ class ExportSource:
     pipeline: Pipeline
     snapshot: ExecutionSnapshot
     result: CandidateResult
+    tested_at: datetime
+    training: TrainingResult
 
 
 def _needs_normalization(preprocessing: object) -> bool:
@@ -74,13 +77,15 @@ def describe_result(source: ExportSource) -> dict[str, object]:
     """Describe the selected result without serializing any learned state."""
     snapshot, result = source.snapshot, source.result
     config = snapshot.configuration
+    trained = source.training
+    requested = next(model.parameters for model in snapshot.resolved_models if model.candidate_id == result.model_id)
     selected_config = config.model_copy(update={
         "models": [model for model in config.models if model.id == result.model_id],
         "preprocessing": [step for step in config.preprocessing if step.id == result.preprocessing_id],
     })
     selected_snapshot = snapshot.model_copy(update={
         "configuration": selected_config,
-        "resolved_models": tuple(model for model in snapshot.resolved_models if model.candidate_id == result.model_id),
+        "resolved_models": (ResolvedModel(candidate_id=result.model_id, parameters=trained.effective_parameters),),
     })
     estimator = source.pipeline.named_steps["model"]
     preprocessing = source.pipeline.named_steps["preprocessing"]
@@ -97,8 +102,30 @@ def describe_result(source: ExportSource) -> dict[str, object]:
         representation = "pandas_dataframe"
         names = [feature.name for feature in snapshot.features]
     return {
-        "snapshot": selected_snapshot.model_dump(mode="json"),
+        "snapshot": selected_snapshot.model_dump(mode="json", exclude={"workload"}),
         "result": result.model_dump(mode="json", exclude={"plot", "message"}),
+        "training": {
+            "requested_resolved_parameters": requested,
+            "best_parameters": trained.best_parameters,
+            "selection_metric": trained.selection_metric,
+            "folds": trained.folds,
+            "duration": trained.duration,
+            "search_duration": trained.search_duration,
+            "metrics": trained.training_metrics,
+            "validation_scores": {
+                name: {
+                    "train_mean": score.train_mean,
+                    "train_std": score.train_std,
+                    "validation_mean": score.validation_mean,
+                    "validation_std": score.validation_std,
+                }
+                for name, score in trained.scores.items()
+            },
+            "grid_combinations": len(trained.combinations),
+            "unavailable_combinations": sum(row.failed for row in trained.combinations),
+            "warnings": trained.warnings,
+        },
+        "tested_at": source.tested_at.isoformat(),
         "estimator_type": type(estimator).__name__,
         "preprocessing_mode": "configured" if isinstance(preprocessing, ColumnTransformer) else "identity",
         "transformed_features": {"names": names, "count": None if count is None else int(count),

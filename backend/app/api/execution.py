@@ -9,8 +9,8 @@ from common.logger import get_logger
 
 from ..core.execution_store import ExecutionRejection, execution_store
 from ..core.export_transport import prepare_download
-from ..schemas.execution import ExecutionDetail, ExecutionRequest, ExecutionSummary, RenameExperiment
-from ..services.experiment_execution import InvalidExecution, submit
+from ..schemas.execution import ExecutionDetail, ExecutionRequest, ExecutionSummary, FinalTestRequest, RenameExperiment
+from ..services.experiment_execution import InvalidExecution, submit, submit_test
 from ..services.result_export import ExportKind
 from . import datasets
 
@@ -40,6 +40,16 @@ def list_executions(response: Response) -> list[ExecutionSummary]:
     """Provide current records for local recovery and dataset dependency confirmation."""
     response.headers["Cache-Control"] = "no-store"
     return execution_store.list()
+
+
+@router.post("/executions/{execution_id}/test", status_code=202)
+async def test_execution(execution_id: UUID, request: FinalTestRequest, response: Response) -> ExecutionDetail:
+    """Idempotently accept the latest matching trained execution for final testing."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await run_in_threadpool(submit_test, execution_id, request.configuration, datasets.store, execution_store)
+    except ExecutionRejection as error:
+        raise HTTPException(error.status, str(error)) from None
 
 
 @router.get("/executions/{execution_id}")

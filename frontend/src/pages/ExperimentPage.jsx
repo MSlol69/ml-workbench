@@ -9,7 +9,7 @@ import PreprocessingConfiguration from '../features/experiments/PreprocessingCon
 import Results from '../features/experiments/Results';
 import Training from '../features/experiments/Training';
 import { isLocked, useWorkspace } from '../state/WorkspaceContext';
-import { useConfigurationOptions, useConfigurationValidation } from '../state/experimentConfiguration';
+import { configurationMatches, useConfigurationOptions, useConfigurationValidation } from '../state/experimentConfiguration';
 
 const tabs = [
   { route: 'data', title: 'Data' },
@@ -42,6 +42,8 @@ function ExperimentWorkspace({ experiment, active, options }) {
   const unavailable = Boolean(inventory && experiment.datasetId && !resident);
   const validation = useConfigurationValidation(experiment, unavailable, connection === 'error', connectionAttempt);
   const locked = isLocked(experiment);
+  const stale = experiment.execution?.status === 'trained'
+    && !configurationMatches(experiment, experiment.execution.snapshot.configuration);
   useEffect(() => {
     if (tab === 'training') inspectReadiness(id);
   }, [tab, id, inspectReadiness]);
@@ -76,7 +78,10 @@ function ExperimentWorkspace({ experiment, active, options }) {
         <div><dt>Model candidates</dt><dd>{experiment.models.length}</dd></div>
       </dl>
       {!locked && <ConfigurationReadiness validation={displayValidation} datasetMissing={unavailable} />}
-      {locked && <p className="notice" role="status">Training settings are locked for this execution. Use Duplicate &amp; Edit to make changes in a new draft.</p>}
+      {stale && <p className="notice notice-warning" role="status">
+        Training results are stale. Restore the submitted settings or train the current configuration before final testing.
+      </p>}
+      {locked && <p className="notice" role="status">Experiment settings are locked for this execution. Use Duplicate &amp; Edit to make changes in a new draft.</p>}
       {/* URL-backed tabs use standard links and aria-current rather than local tab state. */}
       <nav className="experiment-tabs" aria-label="Experiment sections">
         {tabs.map((entry) => {
@@ -99,9 +104,10 @@ function ExperimentWorkspace({ experiment, active, options }) {
         <PreprocessingConfiguration candidates={experiment.preprocessing} onChange={editCandidates('preprocessing')} options={options} issues={issues} />
       </fieldset>}
       {tab === 'models' && <fieldset className="plain-fieldset page-stack" disabled={locked}>
-        <ModelConfiguration task={experiment.task} candidates={experiment.models} onChange={editCandidates('models')} options={options} issues={issues} />
+        <ModelConfiguration task={experiment.task} candidates={experiment.models} onChange={editCandidates('models')}
+          options={options} issues={issues} validationStrategy={experiment.validation?.strategy} />
       </fieldset>}
-      {tab === 'training' && <Training experiment={experiment} dataset={resident} validation={validation} />}
+      {tab === 'training' && <Training experiment={experiment} dataset={resident} validation={validation} options={options} stale={stale} />}
       {tab === 'results' && <Results experiment={experiment} />}
     </div>
   );

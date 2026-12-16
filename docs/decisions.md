@@ -80,3 +80,11 @@ The backend captures an immutable execution snapshot and locks training settings
 - Keep browser drafts editable in the workspace. Make accepted runs discoverable from the process-local backend after reload and protect dependents from deletion while a run is active. Reject over-capacity submissions without eviction. A server restart clears execution records.
 - Compute metrics and statistics in Python. Use responsive native browser graphics for the supported plots without adding a chart dependency. Bound response detail independently of the observations used for metrics.
 - Keep F-008, F-012–014 and F-026 as follow-ups. No database or distributed runtime is needed for this slice.
+
+## ADR-017 - Iterative training and explicit final testing (Accepted)
+
+Use the existing seeded holdout partition for EDA, candidate training and final testing. Cross-validation consumes positional indices within training samples only. Train whole unfitted pipelines per fold using the same split list for every candidate. Catalog-checked grids search estimator parameters only. Use public scikit-learn multi-metric scoring and refit the best finite selection score on training samples. Retain fitted pipelines and structured scores rather than fold estimators.
+
+Training produces an editable trained state. The API checks the latest execution identity and the current training configuration before accepting Test under its lifecycle lock. Test scores already fitted pipelines and permanently locks that experiment in the process. A superseding training iteration releases earlier fitted artifacts. Final results and export remain separate from training and validation details.
+
+Validation curves slice the evaluated grid at the best values of the other parameters. No additional fitting is required. Candidate identity and phase events describe observed transitions. Exact per-fit progress is a future design.

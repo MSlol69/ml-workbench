@@ -16,13 +16,13 @@ Reach a credible, demonstrable portfolio MVP quickly so the owner can apply for 
 | 4 — Training configuration (complete locally) | Configurable, validated browser drafts | Shared dataset defaults, independent draft overrides, trusted catalog and structured readiness | F-006, F-023, F-027 |
 | 5 — Execution and comparison (verified locally) | End-to-end model training | Shared configurable split, immutable snapshots, lifecycle and deletion rules, stable results and visible failures | F-007, F-019, F-028–029, F-034–035, F-038 |
 | 6 — Export | Full functional MVP | Any successful result offers pipeline, estimator, preprocessing and configuration downloads. Fitted artifacts reload in a trusted compatible environment. | F-008 |
-| 6.1 — Model selection and final evaluation (proposed) | Automate candidate tuning after pipeline export | Reproducible CV and bounded GridSearchCV on training rows, distinct website Test Results from the untouched holdout | F-012, F-013 |
+| 6.1 — Model selection and final evaluation (verified locally) | Automate candidate tuning after pipeline export | Reproducible CV and bounded GridSearchCV on training rows, distinct website Test Results from the untouched holdout | F-012, F-013 |
 | 7 — Application-ready portfolio | Polished UI and verified project presentation | README setup, screenshots, demo dataset, repeatable walkthrough, CI test/build; review public repository readiness | F-009, F-010 |
 | 8 — Delivery | Portable or hosted demo | Reproducible Docker packaging; optional public demo only with safe isolation and limits | F-010, F-011 |
 | 9 — Experiment report and visualization (proposed) | Share final test results and inspect fitted behavior | Report uses the website test results. Establish an interpretable fit view before expanding to multiple features. | F-026, F-044 |
 | 10 — Persistence and extras | Saved experiments and further features | Requirements and ownership/lifecycle design agreed first | F-014 |
 
-The local workspace now supports analysis, training and comparison. Selected-result export completes the functional MVP gate. Prioritize cross-validation and grid search immediately afterward, before general portfolio polish. The execution and EDA review also identifies focused usability follow-ups in F-039–F-047.
+The local workspace now supports analysis, training and comparison. Selected-result export completes the functional MVP gate. Phase 6.1 adds training-fold selection and explicit final testing before portfolio polish. The execution and EDA review also identifies focused usability follow-ups in F-039–F-047.
 
 ## Proposed follow-up work
 
@@ -34,6 +34,6 @@ A clean checkout can be set up and launched by following the README. A user can 
 
 A public demo is a separate release decision; a local demonstration and screenshots are acceptable while hosting safety and costs are unresolved. Do not delay applications solely for deferred scope. Be explicit about what is implemented versus planned in application materials.
 
-## Next implementation tasks (phase 6.1)
+## Next implementation tasks (phase 7)
 
-Implement F-012 for reproducible, fold-safe model selection on the training partition. Follow with F-013 for bounded tuning and refit before the separate final test evaluation.
+Prepare the verified portfolio walkthrough for F-009. F-026 can use structured validation and final test summaries for experiment reporting. Future progress, decision boundaries, search plots and learning curves remain proposals F-059 through F-062.

@@ -4,14 +4,15 @@ import { checkApiHealth } from '../api/client';
 import { deleteDataset, listDatasets, patchDatasetTarget, uploadDataset } from '../api/datasets';
 
 import { deleteStoredExperiment, renameStoredExperiment } from '../api/experiments';
-import { useExecutionMonitor } from './executionMonitor';
+import { isActiveRun, useExecutionMonitor } from './executionMonitor';
+import { DEFAULT_VALIDATION } from './experimentConfiguration';
 import { duplicateName, MAX_EXPERIMENT_NAME, nameTaken } from './experimentNames';
 
 export { MAX_EXPERIMENT_NAME };
 const WorkspaceContext = createContext(null);
 const initialConfig = {
   datasetId: '', datasetName: '', target: '', task: '', preprocessing: [], models: [],
-  excludedColumns: [], testSize: 0.2, seed: 42, touched: [],
+  excludedColumns: [], testSize: 0.2, seed: 42, touched: [], validation: DEFAULT_VALIDATION,
 };
 
 /** Read temporary workspace data and commands from outside the route tree. */
@@ -21,7 +22,13 @@ export function useWorkspace() {
 
 /** Identify the UI state that cannot accept changes to training settings. */
 export function isLocked(entry) {
-  return entry.submitting || entry.submissionUncertain || ['running', 'completed'].includes(entry.execution?.status);
+  return isBusy(entry) || entry.execution?.status === 'completed';
+}
+
+/** Pending requests and running phases both block edits and destructive actions. */
+export function isBusy(entry) {
+  return entry.submitting || entry.submissionUncertain || entry.testingRequest || entry.testUncertain
+    || isActiveRun(entry.execution);
 }
 
 /** Own editable drafts, shared inventory and active execution monitoring during route changes. */
@@ -39,10 +46,10 @@ export function WorkspaceProvider({ children }) {
     const config = source ? {
       datasetId: source.datasetId, datasetName: source.datasetName, target: source.target, task: source.task,
       excludedColumns: [...source.excludedColumns], testSize: source.testSize, seed: source.seed,
-      touched: [...source.touched],
+      touched: [...source.touched], validation: { ...source.validation },
       preprocessing: source.preprocessing.map((item) => ({ ...item, id: globalThis.crypto.randomUUID() })),
       models: source.models.map((item) => ({
-        ...item, id: globalThis.crypto.randomUUID(), parameters: { ...item.parameters },
+        ...structuredClone(item), id: globalThis.crypto.randomUUID(),
       })),
     } : initialConfig;
     let proposed = source ? '' : `Experiment ${nextNumber.current++}`;
@@ -86,7 +93,7 @@ export function WorkspaceProvider({ children }) {
     setExperiments((previous) => previous.filter((item) => item.id !== entry.id));
   }
 
-  /** Keep drafts available and remove exactly the completed experiments confirmed in the dialog. */
+  /** Keep drafts available and remove the fitted executions confirmed in the dialog. */
   async function removeDataset(id, confirmed = []) {
     await datasets.removeDataset(id, confirmed.map((entry) => entry.execution.execution_id));
     const affectedIds = new Set(confirmed.map((entry) => entry.id));

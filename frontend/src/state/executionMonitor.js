@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import { getExecution, listExecutions, startExecution } from '../api/experiments';
-import { configurationBody } from './experimentConfiguration';
+import { getExecution, listExecutions, startExecution, testExecution } from '../api/experiments';
+import { configurationBody, configurationMatches, DEFAULT_VALIDATION } from './experimentConfiguration';
 import { duplicateName, nameTaken } from './experimentNames';
 
 const POLL_DELAY = 800;
+export const isActiveRun = (run) => ['running', 'testing'].includes(run?.status);
 
 /** Convert the accepted snapshot to browser draft fields for recovery and duplication. */
 export function snapshotConfiguration({ snapshot }) {
@@ -12,13 +13,15 @@ export function snapshotConfiguration({ snapshot }) {
   return {
     datasetId: config.dataset_id, datasetName: snapshot.filename, task: config.task, target: config.target,
     excludedColumns: config.excluded_columns, testSize: config.split.test_size, seed: config.split.seed,
-    preprocessing: config.preprocessing, models: config.models, touched: ['data', 'models', 'preprocessing', 'training'],
+    preprocessing: config.preprocessing, models: config.models, validation: config.validation ?? DEFAULT_VALIDATION,
+    touched: ['data', 'models', 'preprocessing', 'training'],
   };
 }
 
 /** Keep monitoring at workspace level so navigation does not affect a started execution. */
 export function useExecutionMonitor(setExperiments) {
   const pending = useRef(new Map());
+  const pendingTests = useRef(new Map());
   const generation = useRef(0);
   const known = useRef(new Map());
   const [monitorError, setMonitorError] = useState(null);
@@ -27,6 +30,10 @@ export function useExecutionMonitor(setExperiments) {
   const apply = useCallback((run) => {
     const id = run.experiment_id;
     if (pending.current.get(id)?.body.execution_id === run.execution_id) pending.current.delete(id);
+    if (run.status !== 'trained' || pendingTests.current.get(id)?.executionId !== run.execution_id) {
+      pendingTests.current.delete(id);
+    }
+    const testUncertain = pendingTests.current.has(id);
     known.current.set(id, run);
     setExperiments((entries) => {
       const current = entries.find((entry) => entry.id === id);
@@ -35,8 +42,13 @@ export function useExecutionMonitor(setExperiments) {
       }
       const update = {
         ...(current ?? { id, updatedAt: run.snapshot.created_at }),
-        ...(!current || run.status !== 'failed' ? snapshotConfiguration(run) : {}),
-        name: run.name, execution: run, submitting: false, submissionUncertain: false, executionError: null, submissionIssues: [],
+        // Refreshes of an editable trained run must preserve unsaved edits.
+        ...(!current || ['running', 'testing', 'completed'].includes(run.status)
+          || (run.status === 'trained' && current.execution?.execution_id !== run.execution_id)
+          ? snapshotConfiguration(run) : {}),
+        name: run.name, execution: run, submitting: false, submissionUncertain: false,
+        testingRequest: false, testUncertain,
+        executionError: null, submissionIssues: [],
       };
       if (current) return entries.map((entry) => entry.id === id ? update : entry);
       // A server record can arrive after a user has already created a local draft.
@@ -53,15 +65,16 @@ export function useExecutionMonitor(setExperiments) {
   }, [setExperiments]);
 
   const refresh = useCallback(async (signal, discover = true) => {
-    if (!discover && ![...known.current.values()].some((item) => item.status === 'running')) return;
+    const shouldPoll = (item) => isActiveRun(item) || pendingTests.current.has(item.experiment_id);
+    if (!discover && ![...known.current.values()].some(shouldPoll)) return;
     const revision = ++generation.current;
     try {
       const summaries = discover ? await listExecutions(signal)
-        : [...known.current.values()].filter((item) => item.status === 'running');
+        : [...known.current.values()].filter(shouldPoll);
       const changed = summaries.filter((item) => {
         const previous = known.current.get(item.experiment_id);
         return (discover && (!previous || previous.name !== item.name))
-          || item.status === 'running' || previous?.status === 'running'
+          || shouldPoll(item) || isActiveRun(previous) || previous?.status !== item.status
           || (previous && item.execution_id !== previous.execution_id);
       });
       const outcomes = await Promise.allSettled(changed.map((item) => getExecution(item.execution_id, signal)));
@@ -70,7 +83,8 @@ export function useExecutionMonitor(setExperiments) {
         const outcome = outcomes[i];
         if (outcome.status === 'fulfilled') {
           const pendingRun = pending.current.get(outcome.value.experiment_id);
-          if (!pendingRun || (!pendingRun.active && pendingRun.body.execution_id === outcome.value.execution_id)) {
+          const test = pendingTests.current.get(outcome.value.experiment_id);
+          if (!test?.active && (!pendingRun || (!pendingRun.active && pendingRun.body.execution_id === outcome.value.execution_id))) {
             apply(outcome.value);
           }
         } else if (outcome.reason.status === 404) {
@@ -97,9 +111,11 @@ export function useExecutionMonitor(setExperiments) {
     /** Keep the submitted config available while clearing an expired execution reference. */
     function markUnavailable(run) {
       known.current.delete(run.experiment_id);
+      pendingTests.current.delete(run.experiment_id);
       setExperiments((entries) => entries.map((entry) => (
         entry.id === run.experiment_id && entry.execution?.execution_id === run.execution_id
-          ? { ...entry, execution: null, executionError: 'The execution is unavailable. The API may have restarted or the results were deleted.' }
+          ? { ...entry, execution: null, testingRequest: false, testUncertain: false,
+            executionError: 'The execution is unavailable. The API may have restarted or the results were deleted.' }
           : entry
       )));
     }
@@ -129,7 +145,8 @@ export function useExecutionMonitor(setExperiments) {
   async function submit(experiment) {
     const id = experiment.id;
     let attempt = pending.current.get(id);
-    if (attempt?.active || known.current.get(id)?.status === 'running' || known.current.get(id)?.status === 'completed') return;
+    const run = known.current.get(id);
+    if (attempt?.active || pendingTests.current.has(id) || isActiveRun(run) || run?.status === 'completed') return;
     if (!attempt) {
       attempt = {
         body: {
@@ -163,6 +180,42 @@ export function useExecutionMonitor(setExperiments) {
     }
   }
 
+  /** Keep an ambiguous Test request locked and retry its exact payload until reconciled. */
+  async function submitTest(experiment) {
+    const id = experiment.id;
+    const run = known.current.get(id);
+    if (run?.status !== 'trained' || run.execution_id !== experiment.execution?.execution_id
+      || pending.current.has(id)) return;
+    let attempt = pendingTests.current.get(id);
+    if (attempt?.active) return;
+    if (!attempt) {
+      if (!configurationMatches(experiment, run.snapshot.configuration)) return;
+      attempt = { executionId: run.execution_id, body: { configuration: JSON.parse(configurationBody(experiment)) } };
+      pendingTests.current.set(id, attempt);
+    }
+    attempt.active = true;
+    generation.current += 1;
+    update({ testingRequest: true, testUncertain: false, executionError: null, submissionIssues: [] });
+    try {
+      const tested = await testExecution(attempt.executionId, attempt.body);
+      generation.current += 1;
+      pendingTests.current.delete(id);
+      apply(tested);
+    } catch (error) {
+      generation.current += 1;
+      const uncertain = error.status === 0 || error.status >= 500;
+      if (uncertain) attempt.active = false;
+      else pendingTests.current.delete(id);
+      update({ testingRequest: false, testUncertain: uncertain, executionError: error.message,
+        submissionIssues: error.issues ?? [] });
+      if ([404, 409].includes(error.status)) await refresh();
+    }
+
+    function update(changes) {
+      setExperiments((entries) => entries.map((entry) => entry.id === id ? { ...entry, ...changes } : entry));
+    }
+  }
+
   /** Invalidate an in-flight poll when a rename or deletion has completed. */
   function forget(ids) {
     generation.current += 1;
@@ -175,5 +228,5 @@ export function useExecutionMonitor(setExperiments) {
     if (run) known.current.set(id, { ...run, name });
   }
 
-  return { submit, refresh, forget, recordRename, monitorError, recovering };
+  return { submit, submitTest, refresh, forget, recordRename, monitorError, recovering };
 }

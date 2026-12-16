@@ -5,7 +5,7 @@ import DatasetUpload from '../features/datasets/DatasetUpload';
 import DefaultTargetDialog from '../features/datasets/DefaultTargetDialog';
 import { formatBytes, formatTimestamp } from '../features/datasets/format';
 import StorageUsage from '../features/datasets/StorageUsage';
-import { useWorkspace } from '../state/WorkspaceContext';
+import { isBusy, useWorkspace } from '../state/WorkspaceContext';
 
 /** Manage shared CSV uploads using the backend inventory and its reported limits. */
 export default function DatasetsPage() {
@@ -15,10 +15,13 @@ export default function DatasetsPage() {
   const [pendingTarget, setPendingTarget] = useState(null);
   const [notice, setNotice] = useState(null);
   const [error, setError] = useState(null);
-  const references = experiments.filter((entry) => entry.datasetId === pendingDelete?.dataset_id);
-  const completed = references.filter((entry) => entry.execution?.status === 'completed');
-  const drafts = references.filter((entry) => !entry.execution || entry.execution.status === 'failed');
-  const running = references.some((entry) => entry.execution?.status === 'running' || entry.submitting || entry.submissionUncertain);
+  // An editable draft can point elsewhere while its fitted run still depends on this dataset.
+  const references = pendingDelete ? experiments.filter((entry) => entry.datasetId === pendingDelete.dataset_id
+    || entry.execution?.snapshot.configuration.dataset_id === pendingDelete.dataset_id) : [];
+  const fitted = references.filter((entry) => ['trained', 'completed'].includes(entry.execution?.status)
+    && entry.execution.snapshot.configuration.dataset_id === pendingDelete?.dataset_id);
+  const drafts = references.filter((entry) => !fitted.includes(entry) && !isBusy(entry));
+  const running = references.some(isBusy);
   const limits = inventory?.limits;
 
   /** Keep experiment references visible while removing the backend data. */
@@ -29,7 +32,7 @@ export default function DatasetsPage() {
     setError(null);
     setNotice(null);
     try {
-      await removeDataset(dataset.dataset_id, completed);
+      await removeDataset(dataset.dataset_id, fitted);
       setNotice(`Deleted ${dataset.filename}.`);
     } catch (failure) {
       setError(failure.message);
@@ -90,11 +93,11 @@ export default function DatasetsPage() {
               <ul>{drafts.map((entry) => <li key={entry.id}>{entry.name}</li>)}</ul>
             </div>
           )}
-          {completed.length > 0 && <div className="notice notice-warning">
-            <p>These completed experiments, their results and their fitted pipelines will be deleted:</p>
-            <ul>{completed.map((entry) => <li key={entry.id}>{entry.name}</li>)}</ul>
+          {fitted.length > 0 && <div className="notice notice-warning">
+            <p>These trained or tested experiments, their results and their fitted pipelines will be deleted:</p>
+            <ul>{fitted.map((entry) => <li key={entry.id}>{entry.name}</li>)}</ul>
           </div>}
-          {running && <p className="notice notice-warning">Wait for active training to finish before deleting this dataset.</p>}
+          {running && <p className="notice notice-warning">Wait for active training or testing to finish before deleting this dataset.</p>}
           <form className="page-actions" onSubmit={confirmDelete}>
             <button type="button" className="button" onClick={() => setPendingDelete(null)}>Cancel</button>
             <button className="button button-danger" disabled={running}>Delete dataset</button>

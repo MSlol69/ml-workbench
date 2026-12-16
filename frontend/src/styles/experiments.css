@@ -354,3 +354,51 @@
     grid-area: 2 / 1 / 3 / -1;
   }
 }
+/* Keep the curve and its scrollable data table within each candidate card. */
+.validation-curve {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.validation-plot-scroll {
+  overflow-x: auto;
+}
+
+.validation-score-table, .validation-curve .data-table {
+  min-inline-size: 30rem;
+}
+
+.validation-curve .data-table :is(th, td) {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.validation-curve svg {
+  display: block;
+  width: 100%;
+  min-inline-size: 24rem;
+  max-inline-size: 48rem;
+  color: var(--muted);
+}
+
+.validation-curve svg text {
+  fill: currentColor;
+  font-size: 16px;
+}
+
+.validation-curve .curve-selected {
+  stroke: var(--control-border);
+  stroke-width: 2;
+}
+
+.curve-train, .curve-validation {
+  stroke: var(--accent);
+  fill: var(--accent);
+  stroke-width: 1.5;
+}
+
+.curve-train { stroke-dasharray: 4 3; }
+.curve-validation { stroke: var(--success); fill: var(--success); }
+.curve-deviation { fill: none; }

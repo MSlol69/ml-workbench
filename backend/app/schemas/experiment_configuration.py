@@ -9,7 +9,10 @@ from backend.ml_engine.datasets.validation import Task
 
 from ..services.dataset_upload import MAX_HEADER_CHARS
 
-from ..core.limits import MAX_COLUMNS, MAX_MODELS, MAX_PREPROCESSING
+from ..core.limits import (
+    MAX_COLUMNS, MAX_CV_FOLDS, MAX_GRID_COMBINATIONS, MAX_MODELS, MAX_PLANNED_FITS,
+    MAX_PREPROCESSING, MAX_SEARCH_VALUES,
+)
 MAX_PARAMETERS = 16
 ParameterType = Literal["integer", "number", "boolean", "enum"]
 ParameterValue = int | float | bool | Annotated[str, Field(max_length=64)] | None
@@ -104,6 +107,10 @@ class ConfigurationLimits(BaseModel):
 
     models: int = MAX_MODELS
     preprocessing: int = MAX_PREPROCESSING
+    cv_folds: int = MAX_CV_FOLDS
+    search_values: int = MAX_SEARCH_VALUES
+    grid_combinations: int = MAX_GRID_COMBINATIONS
+    planned_fits: int = MAX_PLANNED_FITS
 
 
 class ConfigurationCatalog(BaseModel):
@@ -143,6 +150,9 @@ class ModelCandidate(Candidate):
 
     model_id: OptionId
     parameters: dict[ParameterKey, ParameterValue] = Field(default_factory=dict, max_length=MAX_PARAMETERS)
+    search_space: dict[
+        ParameterKey, Annotated[list[ParameterValue], Field(min_length=1, max_length=MAX_SEARCH_VALUES)]
+    ] = Field(default_factory=dict, max_length=MAX_PARAMETERS)
 
 
 class PreprocessingCandidate(Candidate):
@@ -178,6 +188,17 @@ class SplitSettings(BaseModel):
     seed: int = Field(default=42, strict=True, ge=0, le=2**32 - 1)
 
 
+class ValidationSettings(BaseModel):
+    """Choose holdout-only training or seeded model selection within the training partition."""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+    strategy: Literal["holdout", "cv"] = "holdout"
+    folds: int = Field(default=5, ge=2)
+    shuffle: bool = True
+    seed: int = Field(default=42, ge=0, le=2**32 - 1)
+    selection_metric: OptionId | None = None
+
+
 class ExperimentConfiguration(BaseModel):
     """Accept an editable snapshot whose incomplete selections can be validated.
 
@@ -197,6 +218,7 @@ class ExperimentConfiguration(BaseModel):
         default_factory=list, max_length=MAX_COLUMNS,
     )
     split: SplitSettings = Field(default_factory=SplitSettings)
+    validation: ValidationSettings = Field(default_factory=ValidationSettings)
     preprocessing: list[PreprocessingCandidate] = Field(default_factory=list, max_length=MAX_PREPROCESSING)
     models: list[ModelCandidate] = Field(default_factory=list, max_length=MAX_MODELS)
 
@@ -221,6 +243,17 @@ class ValidationIssue(BaseModel):
     field: str | None = None
 
 
+class Workload(BaseModel):
+    """Count potential fits before accepting a training request."""
+
+    pipelines: int
+    grid_combinations: int
+    cv_fits: int
+    final_refits: int
+    total_fits: int
+    max_fits: int
+
+
 class ConfigurationValidation(BaseModel):
     """Return readiness and the issues that informed it.
 
@@ -234,3 +267,4 @@ class ConfigurationValidation(BaseModel):
     train_rows: int | None = None
     test_rows: int | None = None
     combinations: int = 0
+    workload: Workload

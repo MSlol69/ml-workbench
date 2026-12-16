@@ -7,10 +7,11 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.ml_engine.evaluation.visualization import EvaluationPlot
 from backend.ml_engine.experiments.experiment_result import FailureStage
+from backend.ml_engine.experiments.model_selection import GridCombination, ScoreSummary
 
-from .experiment_configuration import ExperimentConfiguration, ParameterValue
+from .experiment_configuration import ExperimentConfiguration, ParameterValue, Workload
 
-ExecutionStatus = Literal["running", "completed", "failed"]
+ExecutionStatus = Literal["running", "trained", "testing", "completed", "failed"]
 ExperimentName = str
 
 
@@ -25,6 +26,13 @@ class ExecutionRequest(RenameExperiment):
     """Use a stable client-generated ID to make retrying a submission idempotent."""
 
     execution_id: UUID
+    configuration: ExperimentConfiguration
+
+
+class FinalTestRequest(BaseModel):
+    """Verify that the current normalized draft still matches the trained snapshot."""
+
+    model_config = ConfigDict(extra="forbid")
     configuration: ExperimentConfiguration
 
 
@@ -59,6 +67,8 @@ class ExecutionSnapshot(BaseModel):
     resolved_models: tuple[ResolvedModel, ...]
     train_rows: int
     test_rows: int
+    partition_digest: str
+    workload: Workload
     versions: dict[str, str]
 
 
@@ -80,6 +90,24 @@ class CandidateResult(CandidateIdentity):
     plot: EvaluationPlot | None = None
     failure: FailureStage | None = None
     message: str | None = None
+    effective_parameters: dict[str, ParameterValue] = Field(default_factory=dict)
+
+
+class TrainingResult(CandidateIdentity):
+    """Expose training and validation scores separately from final holdout results."""
+
+    duration: float
+    failure: FailureStage | None = None
+    message: str | None = None
+    training_metrics: dict[str, float | None] | None = None
+    selection_metric: str | None = None
+    folds: int | None = None
+    scores: dict[str, ScoreSummary] = Field(default_factory=dict)
+    combinations: tuple[GridCombination, ...] = ()
+    best_parameters: dict[str, ParameterValue] = Field(default_factory=dict)
+    effective_parameters: dict[str, ParameterValue] = Field(default_factory=dict)
+    search_duration: float | None = None
+    warnings: tuple[str, ...] = ()
 
 
 class ExecutionSummary(BaseModel):
@@ -103,4 +131,6 @@ class ExecutionDetail(ExecutionSummary):
 
     snapshot: ExecutionSnapshot
     results: tuple[CandidateResult, ...]
+    training_results: tuple[TrainingResult, ...]
+    tested_at: datetime | None = None
     message: str | None = None

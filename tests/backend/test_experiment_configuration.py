@@ -59,7 +59,10 @@ def test_req004_005_catalog_matches_trusted_estimator_factory(
     response = client.get("/api/options")
     assert response.status_code == 200
     payload = response.json()
-    assert payload["limits"] == {"models": 8, "preprocessing": 8}
+    assert payload["limits"] == {
+        "models": 8, "preprocessing": 8, "cv_folds": 20, "search_values": 30,
+        "grid_combinations": 500, "planned_fits": 20_000,
+    }
     definitions = [model for model in payload["models"] if model["task"] == task]
     assert {model["id"] for model in definitions} == model_ids
     assert len(definitions) == len(model_ids)

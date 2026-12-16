@@ -1,17 +1,12 @@
 from collections.abc import Callable, Iterator
 from time import perf_counter
-from sklearn.pipeline import Pipeline
-from sklearn.base import clone
-from sklearn.preprocessing import FunctionTransformer
 from .experiment import Experiment
 from backend.ml_engine.datasets.validation import get_feature_types, require_observed_features
-from backend.ml_engine.preprocessing.pipeline_builder import build_pipeline
 from .experiment_result import CandidateAttempt, CandidateFailure, ExperimentResult
-from backend.ml_engine.evaluation.visualization import evaluation_plot
+from .model_selection import build_candidate_pipeline, evaluate_candidate
 from backend.ml_engine.models.model_config import ModelConfig
 from backend.ml_engine.preprocessing.preprocessing_config import PreprocessingConfig
 import pandas as pd
-from backend.ml_engine.evaluation.evaluate import evaluate_models
 from common.logger import get_logger
 logger = get_logger(__name__)
 
@@ -89,23 +84,12 @@ class ExperimentRunner:
             The fitted candidate pipeline and its evaluation metrics.
         """
         try:
-            transformer = (
-                FunctionTransformer() if preprocessing_config.is_noop else build_pipeline(preprocessing_config, columns)
-            )
-            pipeline = Pipeline([("preprocessing", transformer), ("model", clone(model_config.model))])
+            pipeline = build_candidate_pipeline(model_config, preprocessing_config, columns)
             # Fit transformers with the estimator so holdout rows cannot affect learned statistics.
             pipeline.fit(X_train, y_train)
         except (ValueError, TypeError, ArithmeticError):
             raise CandidateFailure("training") from None
-        try:
-            y_pred = pipeline.predict(X_test)
-        except (ValueError, TypeError, ArithmeticError):
-            raise CandidateFailure("prediction") from None
-        try:
-            eval_results = evaluate_models(y_true, y_pred, model_type=model_type)
-            plot = evaluation_plot(y_true, y_pred, model_type, *self.plot_limits) if self.plot_limits else None
-        except (ValueError, TypeError, ArithmeticError):
-            raise CandidateFailure("evaluation") from None
+        eval_results, plot = evaluate_candidate(pipeline, X_test, y_true, model_type, self.plot_limits)
 
         return ExperimentResult(preprocessing_name=preprocessing_config.name,
                                 model_name=model_config.name,

@@ -51,7 +51,13 @@ export default function DataConfiguration({ experiment, issues, locked }) {
             Task type
             <select value={experiment.task} disabled={locked} aria-invalid={taskIssues.some((issue) => issue.severity === 'error') || undefined}
               aria-describedby={taskIssues.length ? `${issueId}-task` : undefined}
-              onChange={(event) => updateExperiment(experiment.id, { task: event.target.value })}>
+              onChange={(event) => {
+                // Explicit metric keys belong to the previous task's score catalog.
+                const task = event.target.value;
+                updateExperiment(experiment.id, (current) => ({ task,
+                  validation: { ...current.validation, selection_metric: null },
+                }));
+              }}>
               <option value="">Select a task</option>
               <option value="classification">Classification</option>
               <option value="regression">Regression</option>
