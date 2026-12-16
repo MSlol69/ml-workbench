@@ -24,6 +24,10 @@ Reach a credible, demonstrable portfolio MVP quickly so the owner can apply for 
 
 The local workspace now supports analysis, training and comparison. Pipeline export completes the functional MVP gate. Prioritize cross-validation and grid search immediately afterward, before general portfolio polish. The execution and EDA review also identifies focused usability follow-ups in F-039–F-047.
 
+## Proposed follow-up work
+
+The [backlog](backlog.md#proposed-local-desktop-and-ml-extensions) captures preprocessing and feature selection (F-048, F-051–F-053), split strategies (F-049–F-050), analysis and plot controls (F-054–F-055), local desktop integration (F-056) and configurable resource limits (F-058). Additional model parameters (F-057) follow desktop integration. Scheduling is open.
+
 ## MVP acceptance gate
 
 A clean checkout can be set up and launched by following the README. A user can upload CSV, choose target/task and candidates, run a training experiment, compare results and download a selected successful fitted pipeline. Both classification and regression have deterministic automated coverage. The web flow is verified with representative demo data, and limitations are documented. No mandatory database, GridSearchCV, advanced charts, account system or production-grade distributed execution is required for this gate.

@@ -96,6 +96,7 @@ class Experiment:
         X, y = self.dataset.get_features_target(self.target, self.excluded_columns)
         if X.shape[1] == 0:
             validate_target(X, y, "")
+        #Zeilenpositionen
         train_rows, test_rows = holdout_rows(y, self.model_task(), self.test_size, self.random_state)
         y_train, y_test = y.iloc[train_rows], y.iloc[test_rows]
         return [X.iloc[train_rows], X.iloc[test_rows], y_train, y_test]
