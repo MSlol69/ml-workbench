@@ -71,7 +71,7 @@ def parse_csv(file: BinaryIO, filename: str) -> ParsedUpload:
         row_count = 0
         for row_count, row in enumerate(records, start=1):
             if row_count > MAX_ROWS:
-                raise UploadLimit(f"The CSV may contain at most {MAX_ROWS:,} rows.")
+                raise UploadLimit(f"The CSV may contain at most {MAX_ROWS:,} samples.")
             if row_count * len(columns) > MAX_CELLS:
                 raise UploadLimit(f"The CSV may contain at most {MAX_CELLS:,} data cells.")
             if len(row) != len(columns):

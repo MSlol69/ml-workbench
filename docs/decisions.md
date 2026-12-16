@@ -34,9 +34,11 @@ Decision: MySQL is a future candidate, not required for the MVP. Aim for CI, rep
 
 A bounded local single-user store and a simple synchronous experiment endpoint are suggested for the first working slice. Ownership, expiration, concurrency, storage paths, route schemas and limits need refinement before implementation or public exposure. No persistence technology, hosting provider or exact contract has been approved.
 
-## ADR-009 — Artifact format (Proposed)
+## ADR-009 ? Artifact format (Accepted)
 
-Export the entire fitted scikit-learn pipeline, potentially using joblib, with schema/version documentation. Choose the exact format after reviewing dependency compatibility and safe artifact handling. Never accept arbitrary model uploads or load untrusted serialized objects. A round-trip prediction test is required.
+Deliver fitted Joblib artifacts as ZIP bundles with versioned JSON metadata, a usage guide and the standalone categorical normalization module when required. Provide configuration as standalone JSON. Keep the categorical normalization semantics and use a standard identity transformer for Raw input. Pin Joblib as a direct dependency to serialize fitted objects and use the recorded Python and library versions to establish runtime compatibility. Standard Joblib avoids custom deserialization code and preserves NumPy and SciPy representations. Load only trusted bundles; Joblib deserialization can execute code and fitted state can retain training samples.
+
+Resolve the fitted object, immutable snapshot and result under the store lock. Release the lock before serialization. Deletion blocks future lookups while an already resolved request may finish. The serializer accepts resolved data and a file-like destination, so HTTP and future desktop delivery can share it. The HTTP transport controls download resources and attachment names.
 
 ## ADR-010 — Validation details (Proposed)
 

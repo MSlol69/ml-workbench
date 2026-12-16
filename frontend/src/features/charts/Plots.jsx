@@ -47,8 +47,8 @@ function axis(values) {
   return { min, max, place: (value) => span ? (value / scale - min / scale) / span : 0.5 };
 }
 
-/** Render a bounded point set with visible axis labels and an accessible summary. */
-export function ScatterPlot({ title, points, xLabel, yLabel, sampled, observations, diagonal = false }) {
+/** Render a bounded point set and label the population behind the displayed subset. */
+export function ScatterPlot({ title, points, xLabel, yLabel, sampled, observations, sampleLabel = 'valid pairs', diagonal = false }) {
   if (!points.length) return <p className="empty-state">No paired finite values are available.</p>;
   const xValues = points.map((point) => point[0]);
   const yValues = points.map((point) => point[1]);
@@ -74,8 +74,8 @@ export function ScatterPlot({ title, points, xLabel, yLabel, sampled, observatio
       </svg>
       <p className="muted">{xLabel} · {displayNumber(x.min)} to {displayNumber(x.max)}</p>
       {diagonal && <p className="muted">Dashed line: predicted equals actual.</p>}
-      <p className="muted">{sampled ? `Showing ${points.length.toLocaleString()} of ${observations.toLocaleString()} observations (sampled).`
-        : `${observations.toLocaleString()} paired observations.`}</p>
+      <p className="muted">{sampled ? `Showing ${points.length.toLocaleString()} of ${observations.toLocaleString()} ${sampleLabel} (sampled).`
+        : `${observations.toLocaleString()} ${sampleLabel}.`}</p>
     </figure>
   );
 }
@@ -100,7 +100,7 @@ export function BoxPlot({ name, values, outliers = [], outlierCount = 0 }) {
         </circle>)}
       </svg>
       <p className="muted">{outlierCount > outliers.length ? `Showing ${outliers.length} of ${outlierCount} outliers (sampled).`
-        : `${outlierCount} observations outside 1.5 × IQR.`}</p>
+        : `${outlierCount} samples outside 1.5 × IQR.`}</p>
       <dl className="metric-summary">
         {values.map((value, index) => <div key={labels[index]}><dt>{labels[index]}</dt><dd>{displayNumber(value)}</dd></div>)}
       </dl>

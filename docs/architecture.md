@@ -66,7 +66,7 @@ The frontend API client uses the relative `/api` prefix. In development, the bro
 
 ## API boundaries
 
-FastAPI serves the local workspace at the following routes. F-008 will add an artifact download using the existing execution and result identifiers.
+FastAPI serves the local workspace at the following routes. Artifact exports use the existing execution and result identifiers.
 
 | Operation | Interface | Response |
 | --- | --- | --- |
@@ -84,6 +84,7 @@ FastAPI serves the local workspace at the following routes. F-008 will add an ar
 | Recover | `GET /api/executions` | Latest execution summary per experiment in the API process. |
 | Inspect | `GET /api/executions/{execution_id}` | Progress, immutable snapshot and available results. HTTP `404` means the execution is unavailable. |
 | Rename | `PATCH /api/experiments/{experiment_id}/name` | HTTP `204` updates the display name for the experiment. |
+| Export result | `GET /api/executions/{execution_id}/results/{result_id}/export?kind=...` | Scoped attachment for `pipeline`, `model`, `preprocessing` or `configuration`, with cache storage disabled. |
 | Delete experiment | `DELETE /api/experiments/{experiment_id}` | HTTP `204` releases all runs and pipeline references. HTTP `409` protects active work. |
 
 Use validated request schemas, JSON-safe numeric values and safe public errors. Store ownership/session scope with temporary IDs or explicitly restrict a local MVP to a single user. Define artifact lifetime and cleanup. Bound upload sizes, combinations, parameters and training resources before making a demo publicly accessible. Do not persist uploaded data by default or log its contents.
@@ -117,7 +118,9 @@ Metadata reports `original_size_bytes`, `estimated_memory_bytes`, UTC `uploaded_
 
 The classification holdout is stratified and requires every class in train and test. Regression uses an unstratified, shuffled holdout. With a fixed split seed, row selection repeats for the same data and task. Estimator reproducibility still depends on estimator settings. For later CV/search, fit the complete pipeline inside each fold, tune using training folds, and evaluate on an untouched test set.
 
-Metrics preserve undefined R² as JSON null, and unavailable scores sort last. Classification confusion matrices include all test rows and can group rare labels for display. Regression plots sample deterministically when needed, after metrics are computed on all predictions. F-008 can resolve a fitted artifact with `execution_id` and `result_id`. F-014 and F-026 can consume the snapshot and scoped result metadata. F-012 and F-013 can reuse independent pipelines and fold-safe evaluation without using the final holdout for tuning.
+Metrics preserve undefined R² as JSON null, and unavailable scores sort last. Classification confusion matrices include all test rows and can group rare labels for display. Regression plots sample deterministically when needed, after metrics are computed on all predictions. F-008 resolves a fitted reference with its immutable snapshot and result under the store lock. Serialization runs off the event loop after the lock is released. Once the reference is resolved, an in-flight download may complete even when deletion succeeds. Subsequent requests return HTTP 404. Experiment renames affect workspace labels while the original experiment name remains in each export.
+
+Artifact generation writes to a caller-supplied binary destination. FastAPI owns attachment headers, response streaming and cleanup. A future desktop adapter can supply a file opened after a native save dialog. The HTTP API takes scoped UUIDs and a kind, and the browser applies its download settings. Invalid IDs or kinds return 422, unavailable pairs return 404, a busy export slot returns 429, and exports over the byte limit return 413. The response streams from a bounded temporary file with an ID-based attachment name and `Cache-Control: no-store`. The response owns the file and slot through streaming and releases both on completion or disconnect. The browser buffers the response as a Blob for error handling and then releases its object URL. Snapshots and result metadata can also support F-014 persistence and F-026 report rendering. F-012 and F-013 can reuse independent pipelines and fold-safe evaluation without using the final holdout for tuning.
 
 ### Statistical conventions
 
@@ -139,6 +142,8 @@ Set positive integer `MLWB_…` environment variables before starting the API an
 | `MAX_COMBINATIONS`, `MAX_CONCURRENT_RUNS` | 64 / 1 | Candidate count per run and active runs per API process |
 | `MAX_EXECUTIONS`, `MAX_RESULTS` | 32 / 256 | Resident runs and reserved candidate slots, including failures |
 | `MAX_ARTIFACT_BYTES` | 512 MiB | Estimated total fitted artifact storage |
+| `MAX_CONCURRENT_EXPORTS` | 1 | Active serialization or download streams per API process |
+| `MAX_EXPORT_BYTES` | Artifact budget plus 1 MiB | Temporary file size per download, including ZIP overhead |
 | `MAX_LOGISTIC_ITERATIONS` | 2,000 | Logistic regression catalog maximum |
 | `MAX_ANALYSIS_COLUMNS`, `MAX_ANALYSIS_WORK` | 20 / 25,000,000 | Selected analysis columns and estimated row/column work units |
 | `MAX_ANALYSIS_REQUESTS` | 2 | Concurrent analysis workers per API process |

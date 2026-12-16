@@ -175,12 +175,22 @@ class ExecutionStore:
             return record.summary()
 
     def pipeline(self, execution_id: UUID, result_id: UUID) -> Pipeline:
-        """Resolve a fitted pipeline by its scoped identity for future export."""
+        """Resolve a fitted pipeline by its scoped identity."""
         with self.lock:
             fitted = self._require(execution_id).pipelines.get(result_id)
             if fitted is None:
                 raise ExecutionRejection(404, "This result has no available fitted pipeline.")
             return fitted
+
+    def export_source(
+        self, execution_id: UUID, result_id: UUID,
+    ) -> tuple[Pipeline, ExecutionSnapshot, CandidateResult]:
+        """Capture a fitted reference and its historical metadata before deletion can intervene."""
+        with self.lock:
+            fitted = self.pipeline(execution_id, result_id)
+            item = self._require(execution_id)
+            result = next(result for result in item.results if result.result_id == result_id)
+            return fitted, ExecutionSnapshot.model_validate_json(item.snapshot_json), result
 
     def delete_experiment(self, experiment_id: UUID) -> None:
         """Remove an experiment and its artifacts after any active training ends."""

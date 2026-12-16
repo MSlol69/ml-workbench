@@ -20,12 +20,12 @@ P0 marks the highest priority, and the roadmap identifies which items gate the f
 | --- | --- | --- | --- | --- |
 | F-001 | Establish controlled AI-assisted workflow and environment | P0 | In progress | NFR-001, 003, 008; docs, dependency setup and verified test baseline |
 | F-002 | Stabilize existing ML engine | P0 | Done | [Engine acceptance criteria](requirements.md#f-002-engine-acceptance-criteria), REQ-002–004 and REQ-006–010 engine scope; catalog and execution API follow in F-006/F-007 |
-| F-003 | FastAPI foundation and input validation | P0 | In progress | [Health endpoint slice](#f-003--fastapi-application-and-health-endpoint) complete; Dataset upload, analysis, preflight and local execution routes verified. F-008 adds artifact download and F-011 covers deployment. |
+| F-003 | FastAPI foundation and input validation | P0 | In progress | [Health endpoint slice](#f-003--fastapi-application-and-health-endpoint) complete; Dataset upload, analysis, preflight and local execution routes verified. F-008 supplies the scoped artifact download route. F-011 covers deployment. |
 | F-004 | React/Vite application shell | P0 | Done | [Health status UI and frontend tooling](#f-004--reactvite-application-shell); REQ-012, NFR-002, NFR-003, NFR-004, NFR-007 |
 | F-005 | CSV upload and target selection | P0 | Done | [F-005 acceptance criteria](requirements.md#f-005-acceptance-criteria), REQ-001–003 |
 | F-006 | Configure and validate experiment drafts | P0 | Done | [F-006 acceptance criteria](requirements.md#f-006-configuration-acceptance-criteria), including F-023 and F-027 |
 | F-007 | Train and compare models in the browser | P0 | Done | [F-007 lifecycle criteria](requirements.md#f-007-execution-and-lifecycle-acceptance-criteria), REQ-006–010, 012–013 |
-| F-008 | Download any trained pipeline | P0 | Planned | REQ-011, 013; selected pipeline round-trip prediction and safe artifact handling |
+| F-008 | Export any successful candidate | P0 | Done | REQ-011, 013; fitted pipeline, estimator, preprocessing and versioned configuration with standalone usage |
 | F-009 | Portfolio polish and demonstration | P0 | Planned | NFR-004, 007; UI polish, README, demo dataset, screenshots, verified walkthrough |
 | F-010 | Continuous integration and packaging | P0 | In progress | NFR-003, NFR-007, NFR-008; GitHub Actions for test and type checks, reproducible Docker packaging later |
 | F-011 | Public demo deployment | P1 | Planned | NFR-005, 007; only after safe resource limits, isolation and hosting review |
@@ -92,7 +92,7 @@ P0 marks the highest priority, and the roadmap identifies which items gate the f
 | F-017 | Automatic column type detection | Done under F-002 (REQ-004); full-run tests verify supported dtypes, nullable booleans, missing features and explicit datetime/timedelta rejection |
 | F-018 | Detect model compatibility with preprocessed data | In progress; validate compatibility against selected features and actual training size. Preserve advisory handling for estimator-specific fit behavior (REQ-004–007) |
 | F-019 | Avoid aborting experiment on one failed combination | Done under F-007; per-candidate stages, safe details and durations are visible. Partial and all-failure runs are covered (REQ-007) |
-| F-020 | Use logger | In progress; application logging initializes at API startup. Execution acceptance, rejections, candidate transitions, timing and cleanup use stable IDs (NFR-006) |
+| F-020 | Use logger | In progress; application logging initializes at API startup. Execution and export requests, rejections, failures, timing and export sizes use stable IDs (NFR-006) |
 
 The original GridSearch item is covered by F-013.
 
@@ -215,7 +215,7 @@ The original GridSearch item is covered by F-013.
 
 ### F-036 — Refine workspace visual hierarchy and spacing
 
-- Status: In progress (affected Data, Training and Results layouts verified in F-007)
+- Status: In progress (Data and Training layouts verified in F-007, Models and Results improved in F-008)
 - Priority: TBD
 - Rationale: The workspace feels visually unfinished. Inconsistent spacing and low prominence of important elements make core actions harder to find.
 - Proposed acceptance criteria: Review the main workflows, then apply consistent spacing and a clear hierarchy for primary actions, selections, validation and status. Verify the revised layouts on narrow and wide screens with keyboard focus and zoom. Related to F-009 and NFR-004.
@@ -238,7 +238,7 @@ The original GridSearch item is covered by F-013.
 
 ### F-039 — Make model candidates identifiable and insert new candidates first
 
-- Status: Proposed
+- Status: Done
 - Priority: P1
 - Rationale: Duplicate model names make candidate rows difficult to tell apart. A new candidate at the end of a long list gives weak feedback after adding it.
 - Proposed acceptance criteria (REQ-005, REQ-010, NFR-004): Require case-insensitively unique candidate display names within each experiment. Generate available default names for repeated instances of the same estimator and explain rename conflicts inline. Insert newly added candidates at the top. Keep results and artifacts associated by ID and distinguish any duplicate names in existing snapshots without rewriting those snapshots.
@@ -259,7 +259,7 @@ The original GridSearch item is covered by F-013.
 
 ### F-042 — Use Samples consistently for row counts
 
-- Status: Proposed
+- Status: Done
 - Priority: P2
 - Rationale: Observations and Samples currently describe the same rows in several parts of the workbench.
 - Proposed acceptance criteria (REQ-006, REQ-020, NFR-004): Use Samples on user-facing labels wherever each observation means one dataset row. Where a plot counts a subset, retain qualifiers such as valid pairs, training samples or test samples so the denominator stays clear.
@@ -281,7 +281,7 @@ The original GridSearch item is covered by F-013.
 
 ### F-045 — Sort the candidate comparison from column headers
 
-- Status: Proposed
+- Status: Done
 - Priority: P1
 - Rationale: Users expect to sort directly from the comparison table.
 - Proposed acceptance criteria (REQ-010, NFR-004): Make headers clickable and keyboard-operable. Sort Model and Preprocessing alphabetically, and metrics and duration numerically. Indicate the active direction and reverse it on repeated activation. Keep unavailable metrics last and preserve the selected result and pipeline association.
@@ -295,7 +295,7 @@ The original GridSearch item is covered by F-013.
 
 ### F-047 — Duplicate a model candidate
 
-- Status: Proposed
+- Status: Done
 - Priority: P2
 - Rationale: Copying a model configuration makes small manual variations quick to set up.
 - Proposed acceptance criteria (REQ-005, NFR-004): Offer **Copy model** on editable candidates. Copy the estimator and current parameter values into an independently editable candidate with a fresh ID and available display name. Insert it at the top and apply the existing candidate limit. Follow F-039's naming rules.
@@ -315,6 +315,8 @@ The original GridSearch item is covered by F-013.
 | F-056 | Local desktop integration | Run the workbench on the user's own machine as a desktop app without relying on a hosted backend. | Provide a documented local launch and stop flow that supports upload, analysis, training and export. Decide packaging and local backend lifecycle during design. Revisit the delivery plan when the desktop scope is approved. Related to NFR-001 and NFR-007. | TBD | Proposed |
 | F-057 | Additional model parameters in desktop mode | Local execution lets users choose how much of their own compute capacity to use. | After F-056, expose additional supported settings through the validated model catalog, including n_jobs for estimators that support it. Explain parallelism and validate it against the local execution budget to avoid oversubscription. Capture the effective parameters in the execution snapshot. Related to REQ-005, REQ-013 and NFR-005. | After F-056 | Proposed |
 | F-058 | User-configurable resource limits | Adapt upload, storage, analysis and training budgets to available hardware. | Build on existing MLWB_ startup settings. Show effective limits and defaults, validate local overrides, provide a reset to defaults and document which changes need a restart. Confirm the adjustable limits and configuration interface during design. Related to NFR-005 and F-033. | TBD | Proposed |
+
+F-008 verified scoped API downloads (F-003), export logging (F-020) and the affected Results layout (F-036). Browser exports for classification and regression reproduced the selected candidates' held-out results in a separate Python environment. F-026 can reuse the selected-result metadata builder. F-056 can reuse serialization via a caller-owned file destination. Both remain Proposed. See [F-008 criteria](requirements.md#f-008-export-acceptance-criteria).
 
 ## New entry template
 

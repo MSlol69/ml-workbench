@@ -1,15 +1,15 @@
 # Current development status
 
-Documentation snapshot: 2026-12-15. Current verification uses the local Windows checkout with Python 3.12 and Node 26.
+Documentation snapshot: 2026-12-16. Current verification uses the local Windows checkout with Python 3.12 and Node 26.
 
 ## Engine readiness
 
 | Component | Verified behavior | Follow-up |
 | --- | --- | --- |
-| Dataset and experiment | The API separates dataset defaults from explicit draft targets, validates feature subsets and shares holdout logic with training-scope EDA | F-008 can use the ordered recorded feature schema |
+| Dataset and experiment | The API separates dataset defaults from explicit draft targets, validates feature subsets and shares holdout logic with training-scope EDA | The export records the ordered input schema |
 | Models and preprocessing | Backend-owned catalog, typed parameter checks, nullable categorical inputs, training-only imputation and scaling, unseen-category handling, raw pass-through | F-018 can broaden model-specific compatibility hints |
-| Runner | Independent pipelines on a shared partition, structured candidate stages, live progress and safe logging | F-020 can expand observability beyond execution |
-| Evaluation and comparison | Independently verified macro and regression metrics, finite-only scores, unavailable R² preserved as `None` and sorted last | Stable execution/result IDs associate metrics with fitted pipelines for F-008 |
+| Runner | Independent pipelines on a shared partition, structured candidate stages, live progress and safe logging | F-020 includes scoped export events and serialization metrics |
+| Evaluation and comparison | Independently verified macro and regression metrics, finite-only scores, unavailable R² preserved as `None` and sorted last | Scoped export uses the same IDs as the candidate comparison |
 
 ## Tests and infrastructure
 
@@ -31,6 +31,14 @@ Documentation snapshot: 2026-12-15. Current verification uses the local Windows 
 - **Automated checks.** All 258 pytest and 41 Vitest cases passed. Configured strict mypy and the independent audit found no issues across 70 files. The Vite production build, Python/npm dependency checks and isolated locked npm install passed. CI already discovers the suites, and a hosted run remains unverified.
 - **Browser checks.** Chrome 158 used the Vite proxy and a real FastAPI process with synthetic CSV data. Checked training-scope statistics, Pearson heatmap, binary target correlation, class distribution, box plot, exclusions, split edits, candidate execution with mixed success, regression scatter, independent duplication, reload recovery and the dataset deletion warning. Visually inspected responsive panels at 1440, 768, 390 and 320 CSS pixels and checked 2× visual zoom plus the corresponding narrower reflow viewport. Tabular overflow stayed within its scroll regions.
 
+## F-008 export and candidate workflow
+
+- Export resolves the selected successful result and returns a fitted pipeline, estimator or preprocessing ZIP, or a standalone versioned configuration JSON. See [ADR-009](decisions.md#adr-009--artifact-format-accepted) and the [loading examples](../README.MD#export-and-reuse-a-result).
+- Results has sortable headers and stable selection. Model drafts support copy, insertion at the top and case-insensitive name validation. Affected screens use Samples for row counts.
+- Automated verification passed with 268 pytest and 47 Vitest cases, both strict mypy checks across 74 files and the Vite production build. Python dependency consistency and an offline locked npm install passed. The npm audit reported zero advisories. Existing Python warnings cover Starlette's HTTPX test client and convergence on unscaled logistic regression.
+- Exported artifacts reproduced predictions and preprocessing outputs in an isolated Python process outside the checkout. The same three cases passed in a separate compatible virtual environment for Raw regression and dense and sparse classification. The classification checks include unseen categories and missing input values.
+- Headless Chrome exercised CSV upload, candidate setup, training, comparison sorting with mouse and keyboard and all four real downloads for a lower-ranked classification and regression candidate. Downloaded files matched the inspected IDs and reproduced the selected holdout scores in a separate virtual environment. Model cards and Results reflow passed at 1440, 1024, 768, 390 and 320 CSS pixels and at 2? visual zoom. Wide and narrow export panels were visually inspected.
+
 ## Typing debt
 
 F-022 reduced the repository-wide strict audit from 191 findings to five. F-002 closed the last five findings and restored full checking across 49 files. After F-006 both checks cover all 55 Python files, with no findings, file exclusions or silent import overrides in the project configuration.
@@ -39,7 +47,7 @@ F-022 reduced the repository-wide strict audit from 191 findings to five. F-002 
 
 ## Planned work
 
-F-008 pipeline export, Docker packaging, the experiment report proposal, cross-validation, GridSearchCV and persistence.
+Docker packaging, the experiment report proposal, cross-validation, GridSearchCV and persistence.
 
 ## Current risks / open checks
 
@@ -51,4 +59,4 @@ F-008 pipeline export, Docker packaging, the experiment report proposal, cross-v
 
 ## Immediate next action
 
-Implement F-008 on the scoped result-to-pipeline association. Verify that a downloaded pipeline predicts from the recorded raw feature schema in a compatible trusted environment.
+Implement F-012 cross-validation on the training partition, then F-013 bounded hyperparameter search. Preserve a separate untouched test partition.

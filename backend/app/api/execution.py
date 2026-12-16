@@ -1,4 +1,5 @@
 """Publish process-local execution lifecycle and results."""
+from time import perf_counter
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Response
@@ -7,8 +8,10 @@ from starlette.concurrency import run_in_threadpool
 from common.logger import get_logger
 
 from ..core.execution_store import ExecutionRejection, execution_store
+from ..core.export_transport import prepare_download
 from ..schemas.execution import ExecutionDetail, ExecutionRequest, ExecutionSummary, RenameExperiment
 from ..services.experiment_execution import InvalidExecution, submit
+from ..services.result_export import ExportKind
 from . import datasets
 
 router = APIRouter()
@@ -47,6 +50,32 @@ def get_execution(execution_id: UUID, response: Response) -> ExecutionDetail:
         return execution_store.detail(execution_id)
     except ExecutionRejection as error:
         raise HTTPException(error.status, str(error)) from None
+
+
+@router.get(
+    "/executions/{execution_id}/results/{result_id}/export",
+    response_class=Response,
+    responses={200: {"content": {
+        "application/zip": {"schema": {"type": "string", "format": "binary"}},
+        "application/json": {"schema": {"type": "object"}},
+    }}},
+)
+def export_result(execution_id: UUID, result_id: UUID, kind: ExportKind) -> Response:
+    """Download a scoped successful result as a fitted bundle or configuration JSON."""
+    started = perf_counter()
+    logger.info("export_requested execution=%s result=%s kind=%s", execution_id, result_id, kind)
+    try:
+        response = prepare_download(execution_store, execution_id, result_id, kind)
+    except ExecutionRejection as error:
+        logger.info("export_rejected execution=%s result=%s kind=%s status=%s", execution_id, result_id, kind, error.status)
+        raise HTTPException(error.status, str(error)) from None
+    except Exception as error:
+        logger.error("export_error execution=%s result=%s kind=%s type=%s seconds=%.3f",
+                     execution_id, result_id, kind, type(error).__name__, perf_counter() - started)
+        raise HTTPException(500, "The download could not be prepared. Retry or select a smaller artifact.") from None
+    logger.info("export_prepared execution=%s result=%s kind=%s bytes=%s seconds=%.3f",
+                execution_id, result_id, kind, response.headers["content-length"], perf_counter() - started)
+    return response
 
 
 @router.patch("/experiments/{experiment_id}/name", status_code=204)

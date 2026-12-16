@@ -16,7 +16,7 @@ export default function DatasetPreview({ dataset, target, excluded = [] }) {
       )}
       <div className="table-scroll preview-scroll" tabIndex={0} role="region" aria-label="CSV preview">
         <table className="data-table preview-table">
-          <caption>First {preview.length} of {totalRows.toLocaleString()} rows</caption>
+          <caption>First {preview.length} of {totalRows.toLocaleString()} samples</caption>
           <thead><tr>{columns.map((column, index) => (
             <th key={column} scope="col" data-column-role={roles[index].toLowerCase()}>
               <span>{column}</span>{' '}

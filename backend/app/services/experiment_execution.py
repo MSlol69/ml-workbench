@@ -32,9 +32,9 @@ preprocessing_adapter = TypeAdapter(PreprocessingConfig)
 workers = ThreadPoolExecutor(max_workers=MAX_CONCURRENT_RUNS, thread_name_prefix="mlwb-training")
 FAILURES: dict[FailureStage, str] = {
     "training": "The pipeline could not fit. Check feature types, missing values and preprocessing settings.",
-    "prediction": "The fitted pipeline could not predict the test rows. Check preprocessing and model settings.",
+    "prediction": "The fitted pipeline could not predict the test samples. Check preprocessing and model settings.",
     "evaluation": "Metrics could not be calculated reliably for this candidate.",
-    "resource": "The candidate exceeded available resources. Try fewer rows or a smaller model.",
+    "resource": "The candidate exceeded available resources. Try fewer samples or a smaller model.",
     "internal": "An unexpected candidate error occurred. Try a different configuration.",
 }
 
@@ -92,7 +92,9 @@ def _prepare(
         resolved_models=tuple(ResolvedModel(candidate_id=item.id, parameters=model.model.get_params(deep=True))
                               for item, model in zip(config.models, models, strict=True)),
         train_rows=validation.train_rows, test_rows=validation.test_rows,
-        versions={"python": python_version(), **{name: version(name) for name in ("pandas", "numpy", "scikit-learn", "scipy")}},
+        versions={"python": python_version(), **{
+            name: version(name) for name in ("pandas", "numpy", "scikit-learn", "scipy", "joblib")
+        }},
     )
     steps: list[PreprocessingCandidate | None] = list(config.preprocessing) or [None]
     candidates = tuple(

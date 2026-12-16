@@ -61,7 +61,7 @@ MODEL_SEED = ParameterOption(
 )
 NEIGHBORS = ParameterOption(
     id="n_neighbors", name="Neighbors", type="integer", default=5, minimum=1, maximum=100,
-    description="Training neighbors per prediction. The training partition must contain at least this many rows.",
+    description="Training neighbors per prediction. The training partition must contain at least this many samples.",
 )
 WEIGHTS = ParameterOption(
     id="weights", name="Neighbor weights", type="enum", default="uniform", choices=["uniform", "distance"],
@@ -99,7 +99,7 @@ MODELS = {
                    description="Upper limit on optimizer iterations.",
                ), MODEL_SEED),
         _model(KNeighborsClassifier, "K-nearest neighbors classifier", "classification",
-               "Classifies from nearby training rows. Feature scales affect distances.", NEIGHBORS, WEIGHTS),
+               "Classifies from nearby training samples. Feature scales affect distances.", NEIGHBORS, WEIGHTS),
         _model(DecisionTreeClassifier, "Decision tree classifier", "classification",
                "Learns thresholds to separate classes.", TREE_DEPTH, SPLIT_SIZE, MODEL_SEED),
         _model(RandomForestClassifier, "Random forest classifier", "classification",

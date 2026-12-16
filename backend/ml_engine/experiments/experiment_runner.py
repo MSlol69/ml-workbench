@@ -2,6 +2,7 @@ from collections.abc import Callable, Iterator
 from time import perf_counter
 from sklearn.pipeline import Pipeline
 from sklearn.base import clone
+from sklearn.preprocessing import FunctionTransformer
 from .experiment import Experiment
 from backend.ml_engine.datasets.validation import get_feature_types, require_observed_features
 from backend.ml_engine.preprocessing.pipeline_builder import build_pipeline
@@ -88,7 +89,9 @@ class ExperimentRunner:
             The fitted candidate pipeline and its evaluation metrics.
         """
         try:
-            transformer = "passthrough" if preprocessing_config.is_noop else build_pipeline(preprocessing_config, columns)
+            transformer = (
+                FunctionTransformer() if preprocessing_config.is_noop else build_pipeline(preprocessing_config, columns)
+            )
             pipeline = Pipeline([("preprocessing", transformer), ("model", clone(model_config.model))])
             # Fit transformers with the estimator so holdout rows cannot affect learned statistics.
             pipeline.fit(X_train, y_train)

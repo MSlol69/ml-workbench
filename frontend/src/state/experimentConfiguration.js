@@ -2,6 +2,34 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { fetchOptions, validateConfiguration } from '../api/configuration';
 
+export const MAX_MODEL_NAME = 120;
+const modelNameKey = (name) => name.trim().toLowerCase();
+
+/** Allocate a display name against the current draft, reserving room for any suffix. */
+export function availableModelName(models, source, copy = false) {
+  const taken = new Set(models.map((model) => modelNameKey(model.name)));
+  const prefix = Array.from(source.trim());
+  for (let count = 1; ; count += 1) {
+    const suffix = copy ? (count === 1 ? ' (Copy)' : ` (Copy ${count})`) : (count === 1 ? '' : ` ${count}`);
+    const name = prefix.slice(0, MAX_MODEL_NAME - suffix.length).join('').trimEnd() + suffix;
+    if (!taken.has(modelNameKey(name))) return name;
+  }
+}
+
+/** Mark both sides of a name collision while a draft is being edited. */
+function modelNameIssues(models) {
+  const names = models.map((model) => modelNameKey(model.name));
+  return models.flatMap((model, index) => {
+    const name = names[index];
+    if (name && names.indexOf(name) === names.lastIndexOf(name)) return [];
+    return [{
+      section: 'models', severity: 'error', candidate_id: model.id, field: 'name',
+      code: name ? 'duplicate_candidate_name' : 'name_required',
+      message: name ? 'Choose a display name that is unique among model candidates.' : 'Give this model a display name.',
+    }];
+  });
+}
+
 /** Build the catalog-defined default values for candidate creation and reset. */
 export function parameterDefaults(model) {
   return Object.fromEntries(model.parameters.map((parameter) => [parameter.id, parameter.default]));
@@ -72,10 +100,14 @@ export function useConfigurationValidation(experiment, datasetMissing, offline, 
 
   // Use object identity so even an edit followed by a revert needs its own fresh result.
   const current = !offline && settled?.request === request ? settled : null;
-  const issues = invalidSplit ? [{
+  const serverIssues = invalidSplit ? [{
     section: 'training', severity: 'error', code: 'invalid_split',
     message: 'Enter a test fraction between 0 and 1 and a whole seed from 0 to 4,294,967,295.',
   }] : (current?.issues ?? []);
+  // Keep the API authoritative for validation while showing ordinary name conflicts before debounce.
+  const localIssues = modelNameIssues(models).filter((local) => !serverIssues.some((server) =>
+    server.section === local.section && server.candidate_id === local.candidate_id && server.field === local.field));
+  const issues = [...serverIssues, ...localIssues];
   const ready = Boolean(current?.ready && datasetId && target && task && models.length && !datasetMissing
     && issues.every((issue) => issue.severity !== 'error'));
   return {

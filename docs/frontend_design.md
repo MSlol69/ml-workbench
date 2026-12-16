@@ -104,3 +104,10 @@ Running and completed experiments lock training settings. Duplicate & Edit copie
 - Analysis scope prefers the training partition when target, task and split are set. If that partition cannot be constructed, choose Full dataset or adjust the split. Full scope includes an explicit leakage notice. Chart requests start on demand and obsolete responses are ignored.
 - Training uses a small holdout form followed by counts, preflight messages and authoritative progress. Results combine a comparison table, selectable metric charts and individually identified candidate details. Completed and running configurations use read-only controls. Duplicate & Edit gives them a separate browser draft.
 - Shared chart components use native SVG, semantic HTML lists and tables. They provide visible values, labeled axes, correlation pair counts and sample disclosure. Wide tables have independent keyboard-focusable scrolling. Panel grids, controls and metric cards use the workspace spacing scale.
+
+
+## Candidate comparison and export (F-008)
+
+- Column-header buttons control table sorting and indicate the active direction through the header's sort state. The chart selector remains independent. The individual result stays associated with its stable result ID across sort changes.
+- Download Pipeline is the primary export action. Model and preprocessing are independently usable when paired with compatible inputs. Configuration is versioned JSON. The export request captures execution and result IDs, handles binary or JSON attachments, and delegates file delivery to the browser. Download feedback identifies initiation, and pending work is scoped to the current selection.
+- Editable model cards put new candidates first. Copy model keeps the estimator and parameters in an independently editable candidate. The UI generates available display names and the backend validates names, including case-insensitive conflicts.

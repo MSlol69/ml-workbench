@@ -13,7 +13,7 @@ export default function ColumnStatistics({ columns, selections, target, locked, 
     <div className="table-scroll statistics-scroll" tabIndex={0} role="region" aria-label="Column statistics and roles">
       <table className="data-table statistics-table">
         <thead><tr>
-          {['Column', 'Role', 'Type', 'Observations', 'Missing', 'Unique', 'Non-finite', 'Distribution'].map((name) => (
+          {['Column', 'Role', 'Type', 'Samples', 'Missing', 'Unique', 'Non-finite', 'Distribution'].map((name) => (
             <th key={name} scope="col">{name}</th>
           ))}
         </tr></thead>

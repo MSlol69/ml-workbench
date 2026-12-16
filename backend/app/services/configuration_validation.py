@@ -90,7 +90,7 @@ def _validate_data(
     if entry.row_count < 2:
         issues.append(ValidationIssue(
             section="data", code="insufficient_rows", field="dataset_id",
-            message="A train/test split needs at least two rows. Upload a dataset with more rows.",
+            message="A train/test split needs at least two samples. Upload a dataset with more samples.",
         ))
         return None
 
@@ -120,6 +120,7 @@ def _validate_candidate_names(
 ) -> None:
     """Check editable names and uniqueness of per-section validation keys."""
     seen: set[str] = set()
+    model_names: set[str] = set()
     for candidate in candidates:
         if candidate.id in seen:
             issues.append(ValidationIssue(
@@ -127,11 +128,19 @@ def _validate_candidate_names(
                 message="Each configuration in this list needs its own identifier.",
             ))
         seen.add(candidate.id)
-        if not candidate.name.strip():
+        name = candidate.name.strip().casefold()
+        if not name:
             issues.append(ValidationIssue(
                 section=section, code="name_required", candidate_id=candidate.id, field="name",
                 message="Give this configuration a display name.",
             ))
+        elif section == "models":
+            if name in model_names:
+                issues.append(ValidationIssue(
+                    section=section, code="duplicate_candidate_name", candidate_id=candidate.id, field="name",
+                    message="Choose a display name that is unique among model candidates.",
+                ))
+            model_names.add(name)
 
 
 def _validate_models(
@@ -175,7 +184,7 @@ def _validate_models(
             issues.append(ValidationIssue(
                 section="models", code="neighbors_exceed_training_rows", candidate_id=candidate.id,
                 field="n_neighbors",
-                message="Choose at most as many neighbors as there are training observations.",
+                message="Choose at most as many neighbors as there are training samples.",
             ))
 
 

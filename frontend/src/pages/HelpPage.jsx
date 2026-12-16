@@ -40,8 +40,8 @@ export default function HelpPage() {
       </section>
       <section id="training-results" className="panel help-section">
         <h2>Training and results</h2>
-        <p>Open Training to set the holdout fraction and split seed, review the candidate count, and start the run. Use Results to compare metrics, inspect predictions and review failed candidates.</p>
-        <p>Use the training partition to guide feature selection. Exploring full-dataset relationships can influence choices based on test rows. The workbench fits preprocessing and models on training rows and evaluates each candidate on the same held-out rows.</p>
+        <p>Open Training to set the holdout fraction and split seed, review the candidate count, and start the run. Use Results to compare metrics, inspect predictions and download the fitted pipeline, model, preprocessing or configuration for a successful candidate.</p>
+        <p>Use the training partition to guide feature selection. Exploring full-dataset relationships can influence choices based on test samples. The workbench fits preprocessing and models on training samples and evaluates each candidate on the same held-out samples.</p>
         <p>Use Duplicate & Edit to try changes after training. Accepted executions are recoverable while the same API process is running.</p>
       </section>
       <section id="troubleshooting" className="panel help-section">

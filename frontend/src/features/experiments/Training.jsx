@@ -38,16 +38,16 @@ export default function Training({ experiment, dataset, validation }) {
             <input type="number" min="0" max={2 ** 32 - 1} step="1" value={experiment.seed} onChange={setSplit('seed')} />
           </label>
         </fieldset>
-        <p className="muted">The split seed selects the same rows for every candidate. Estimator seeds control model randomness independently. Classification is stratified. Regression is shuffled.</p>
+        <p className="muted">The split seed selects the same samples for every candidate. Estimator seeds control model randomness independently. Classification is stratified. Regression is shuffled.</p>
       </section>
       <section className="panel training-panel">
         <h2>Execution summary</h2>
         <dl className="metric-summary">
           <div><dt>Features</dt><dd>{features ?? '—'}</dd></div>
           <div><dt>Excluded</dt><dd>{experiment.excludedColumns.length}</dd></div>
-          <div><dt>Total observations</dt><dd>{rows?.toLocaleString() ?? '—'}</dd></div>
-          <div><dt>Training observations</dt><dd>{(snapshot?.train_rows ?? validation.trainRows)?.toLocaleString() ?? '—'}</dd></div>
-          <div><dt>Test observations</dt><dd>{(snapshot?.test_rows ?? validation.testRows)?.toLocaleString() ?? '—'}</dd></div>
+          <div><dt>Total samples</dt><dd>{rows?.toLocaleString() ?? '—'}</dd></div>
+          <div><dt>Training samples</dt><dd>{(snapshot?.train_rows ?? validation.trainRows)?.toLocaleString() ?? '—'}</dd></div>
+          <div><dt>Test samples</dt><dd>{(snapshot?.test_rows ?? validation.testRows)?.toLocaleString() ?? '—'}</dd></div>
           <div><dt>Models</dt><dd>{modelCount}</dd></div>
           <div><dt>Preprocessing configurations</dt><dd>{preprocessCount || '1 (raw input)'}</dd></div>
           <div><dt>Candidate combinations</dt><dd>{combinations}</dd></div>

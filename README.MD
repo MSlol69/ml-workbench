@@ -107,4 +107,43 @@ Demo screenshots and a public demo link are planned. Only synthetic or appropria
 
 Upload a CSV, create an experiment and choose its dataset, task and target in Data. Inspect the training partition's column statistics and relationships before selecting features. Add one or more models and optional preprocessing configurations, review the holdout in Training and start the run. Results presents sortable metrics, computation time, individual evaluation charts and safe descriptions of failed combinations. Duplicate & Edit copies a configuration into a separate draft.
 
-Accepted executions and fitted pipelines are held by the local API process. Reloading the browser recovers accepted runs. Restarting the API clears uploads, executions and pipelines. The [architecture](docs/architecture.md#configurable-local-budgets) documents environment settings, analysis conventions and retention. Pipeline downloads are tracked under F-008.
+Accepted executions and fitted pipelines are held by the local API process. Reloading the browser recovers accepted runs. Restarting the API clears uploads, executions and pipelines. The [architecture](docs/architecture.md#configurable-local-budgets) documents environment settings, analysis conventions and retention.
+
+
+### Export and reuse a result
+
+In **Results**, select a successful candidate in **Individual result**. Each export uses that result's immutable configuration and fitted state.
+
+| Action | Download and inputs |
+| --- | --- |
+| Download Pipeline | ZIP with the fitted pipeline. Predict from a pandas DataFrame with the ordered raw feature names and dtypes recorded in the metadata. |
+| Download Model | ZIP with the fitted estimator. Supply the transformed representation used during training, or the raw feature frame for a Raw input candidate. |
+| Download Preprocessing | ZIP with fitted preprocessing. Transform the ordered raw feature frame. Raw input exports a callable identity transformer. |
+| Download Configuration | Versioned JSON with the resolved configuration, feature schema and evaluation metadata. It contains no learned state. |
+
+Extract a trusted ZIP and run Python from its extracted directory. The fitted bundles include metadata and usage instructions. The metadata names the transformed representation and feature count, and lists transformed names when available. Use the Python and dependency versions in the bundle, including scikit-learn, pandas, NumPy, SciPy and Joblib. When needed, the ZIP includes the small categorical preprocessing runtime module. Keep it importable alongside the artifact. The verified local runtime is Python 3.12.10, scikit-learn 1.9.1, pandas 3.1.1, NumPy 2.5.4, SciPy 1.18.1 and Joblib 1.6.0. Use the versions recorded by your execution when they differ. The web application and API can be shut down.
+
+```python
+from joblib import load
+import pandas as pd
+
+# Supply the ordered raw columns and their recorded dtypes.
+raw = pd.DataFrame({"quantity": pd.Series([2, 5], dtype="int64")})
+pipeline = load("artifact.joblib")  # From the extracted Pipeline ZIP
+predictions = pipeline.predict(raw)
+```
+
+With the Model and Preprocessing ZIPs for the **same result**, extract each to its own directory. If the preprocessing bundle includes a Python runtime module, add that trusted bundle's directory to the import path before loading.
+
+```python
+from pathlib import Path
+import sys
+from joblib import load
+
+sys.path.insert(0, str(Path("preprocessing").resolve()))
+preprocessing = load("preprocessing/artifact.joblib")
+model = load("model/artifact.joblib")
+predictions = model.predict(preprocessing.transform(raw))
+```
+
+**Only load trusted artifacts and bundled Python modules.** Joblib uses pickle-based serialization, which can execute arbitrary code when loaded. Fitted objects can retain training samples, especially nearest-neighbor estimators. Share artifacts accordingly. Exports omit raw CSV contents and prediction arrays from metadata. The web API is intended for a single local user. Deleting the experiment, deleting a referenced dataset with confirmation or restarting the API makes future downloads unavailable. Files already downloaded remain on disk.

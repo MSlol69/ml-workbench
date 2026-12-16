@@ -52,7 +52,7 @@ export default function DatasetsPage() {
         <DatasetUpload busy={Boolean(mutation)} uploading={mutation === 'upload'} upload={upload} onSuccess={setNotice} />
         <p id="csv-restrictions" className="muted">
           Comma-delimited UTF-8 CSV with a header and at least one data row.
-          {limits && ` Up to ${formatBytes(limits.max_file_bytes)}, ${limits.max_rows.toLocaleString()} rows, ${limits.max_columns} columns and ${limits.max_cells.toLocaleString()} cells.`}
+          {limits && ` Up to ${formatBytes(limits.max_file_bytes)}, ${limits.max_rows.toLocaleString()} samples, ${limits.max_columns} columns and ${limits.max_cells.toLocaleString()} cells.`}
         </p>
       </section>
       {notice && <p role="status" className="notice notice-success">{notice}</p>}

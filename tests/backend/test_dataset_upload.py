@@ -86,7 +86,7 @@ def test_req001_rejects_invalid_csv_safely(
 @pytest.mark.parametrize(
     ("data", "detail"),
     [
-        (b"a\n" + b"1\n" * 100_001, "100,000 rows"),
+        (b"a\n" + b"1\n" * 100_001, "100,000 samples"),
         (",".join(f"c{i}" for i in range(101)).encode() + b"\n", "100 columns"),
         (
             ",".join(f"c{i}" for i in range(100)).encode() + b"\n"

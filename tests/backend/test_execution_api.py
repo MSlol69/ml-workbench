@@ -1,10 +1,20 @@
 """Exercise process-local execution contracts through the public FastAPI routes."""
-from threading import Event
+from __future__ import annotations
+
+from asyncio import run
+from concurrent.futures import ThreadPoolExecutor
+from io import BytesIO
+from json import loads
+from threading import BoundedSemaphore, Event
 from time import monotonic, sleep
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
+from zipfile import ZipFile
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.requests import ClientDisconnect
+from starlette.types import Message, Scope
 
 from backend.app.api import datasets, execution
 from backend.app.core.dataset_store import DatasetStore
@@ -12,14 +22,23 @@ from backend.app.core.execution_store import ExecutionStore
 from backend.app.schemas.execution import CandidateIdentity
 from backend.app.main import app
 
+if TYPE_CHECKING:
+    from backend.app.services.result_export import ExportDestination, ExportKind, ExportSource
+
 
 @pytest.fixture
-def client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
-    """Isolate resident inputs from other API tests."""
+def run_store(monkeypatch: pytest.MonkeyPatch) -> ExecutionStore:
+    """Provide an isolated store to the execution and dataset routes."""
     monkeypatch.setattr(datasets, "store", DatasetStore())
-    run_store = ExecutionStore()
-    monkeypatch.setattr(execution, "execution_store", run_store)
-    monkeypatch.setattr(datasets, "execution_store", run_store)
+    store = ExecutionStore()
+    monkeypatch.setattr(execution, "execution_store", store)
+    monkeypatch.setattr(datasets, "execution_store", store)
+    return store
+
+
+@pytest.fixture
+def client(run_store: ExecutionStore) -> TestClient:
+    """Exercise HTTP routes with the isolated stores installed."""
     return TestClient(app)
 
 
@@ -75,6 +94,190 @@ def test_analysis_trains_without_models_and_preserves_full_scope(client: TestCli
     assert cells[1]["value"] == pytest.approx(-1)
     assert cells[1]["observations"] == 15
     assert client.post(path + "/analysis", json={**config, "method": "scatter", "columns": ["x", "missing"]}).status_code == 422
+
+@pytest.fixture
+def export_path(client: TestClient) -> tuple[str, str, str]:
+    """Train a failing Raw candidate and a successful encoded candidate."""
+    csv = "x,colour,y\n" + "".join(f"{i},{'blue' if i % 2 else 'red'},{i % 2}\n" for i in range(24))
+    dataset_id = client.post("/api/datasets", files={"file": ("sample.csv", csv)}).json()["dataset_id"]
+    execution_id, experiment_id = str(uuid4()), str(uuid4())
+    response = client.post(f"/api/experiments/{experiment_id}/executions", json={
+        "execution_id": execution_id, "name": "Frozen name",
+        "configuration": {
+            "dataset_id": dataset_id, "task": "classification", "target": "y",
+            "models": [{"id": "tree", "name": '../Tree \"β\"', "model_id": "DecisionTreeClassifier",
+                        "parameters": {"max_depth": 2}}],
+            "preprocessing": [{"id": "raw", "name": "Raw"},
+                              {"id": "encoded", "name": "Encoded", "categorical_encoding": "OneHotEncoder"}],
+        },
+    })
+    assert response.status_code == 202, response.text
+    assert wait_for_run(client, execution_id)["status"] == "completed"
+    base = f"/api/executions/{execution_id}"
+    failed, successful = client.get(base).json()["results"]
+    assert failed["failure"] and successful["metrics"]
+    return experiment_id, f"{base}/results/{successful['result_id']}/export", f"{base}/results/{failed['result_id']}/export"
+
+
+def test_req011_export_metadata(client: TestClient, export_path: tuple[str, str, str]) -> None:
+    """Export the selected candidate's original configuration and result after a rename."""
+    experiment_id, path, _ = export_path
+    assert client.patch(f"/api/experiments/{experiment_id}/name", json={"name": "Renamed"}).status_code == 204
+    for kind in ("pipeline", "model", "preprocessing", "configuration"):
+        response = client.get(path, params={"kind": kind})
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        extension = "json" if kind == "configuration" else "zip"
+        filename = f"ml-workbench-{path.split('/')[-2]}-{kind}.{extension}"
+        assert response.headers["content-disposition"] == f'attachment; filename="{filename}"'
+        if kind == "configuration":
+            assert response.headers["content-type"] == "application/json"
+            metadata = response.json()
+        else:
+            assert response.headers["content-type"] == "application/zip"
+            with ZipFile(BytesIO(response.content)) as bundle:
+                assert {"artifact.joblib", "metadata.json", "README.txt"} <= set(bundle.namelist())
+                assert ("ml_workbench_normalization.py" in bundle.namelist()) == (kind != "model")
+                assert b"trusted" in bundle.read("README.txt").lower()
+                metadata = loads(bundle.read("metadata.json"))
+        assert metadata["schema_version"] == 1
+        assert metadata["kind"] == kind
+        assert metadata["snapshot"]["original_name"] == "Frozen name"
+        assert [feature["name"] for feature in metadata["snapshot"]["features"]] == ["x", "colour"]
+        assert metadata["snapshot"]["versions"]["joblib"]
+        assert metadata["result"]["result_id"] == path.split("/")[-2]
+        assert metadata["result"]["metrics"]
+        assert metadata["estimator_type"] == "DecisionTreeClassifier"
+        assert metadata["split_strategy"] == "stratified_holdout"
+        assert metadata["transformed_features"]["count"] == len(metadata["transformed_features"]["names"])
+        assert metadata["transformed_features"]["representation"] in {"numpy_array", "scipy_sparse"}
+        assert metadata["snapshot"]["resolved_models"][0]["parameters"]["max_depth"] == 2
+        assert "plot" not in metadata["result"]
+
+
+def test_req013_export_scope(client: TestClient, export_path: tuple[str, str, str]) -> None:
+    """Validate kinds and deny failed results and unknown or mismatched IDs."""
+    _, path, failed_path = export_path
+    assert client.get(path).status_code == 422
+    assert client.get(path, params={"kind": "unknown"}).status_code == 422
+    _, _, _, execution_id, _, result_id, _ = path.split("/")
+    assert client.get(path.replace(result_id, "invalid"), params={"kind": "pipeline"}).status_code == 422
+    other_execution = str(uuid4())
+    snapshot = client.get(f"/api/executions/{execution_id}").json()["snapshot"]
+    response = client.post(f"/api/experiments/{uuid4()}/executions", json={
+        "execution_id": other_execution, "name": "Separate experiment", "configuration": snapshot["configuration"],
+    })
+    assert response.status_code == 202
+    assert wait_for_run(client, other_execution)["status"] == "completed"
+    paths = (
+        failed_path, path.replace(execution_id, str(uuid4())),
+        path.replace(execution_id, other_execution), path.replace(result_id, str(uuid4())),
+    )
+    for unavailable in paths:
+        for kind in ("pipeline", "configuration"):
+            assert client.get(unavailable, params={"kind": kind}).status_code == 404
+
+
+def test_req013_export_survives_concurrent_deletion(
+    client: TestClient, export_path: tuple[str, str, str], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A download that acquired the artifact can finish after deletion."""
+    from backend.app.core import export_transport
+    from backend.app.services.result_export import write_export
+
+    experiment_id, path, _ = export_path
+    entered, release = Event(), Event()
+
+    def paused_write(destination: ExportDestination, kind: ExportKind, source: ExportSource) -> None:
+        """Pause outside the store lock with the resolved fitted reference."""
+        entered.set()
+        assert release.wait(5)
+        write_export(destination, kind, source)
+
+    monkeypatch.setattr(export_transport, "_slots", BoundedSemaphore(1))
+    monkeypatch.setattr(export_transport, "write_export", paused_write)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(client.get, path, params={"kind": "pipeline"})
+        try:
+            assert entered.wait(5)
+            assert client.get(path, params={"kind": "pipeline"}).status_code == 429
+            assert client.delete(f"/api/experiments/{experiment_id}").status_code == 204
+            assert client.get(path, params={"kind": "pipeline"}).status_code == 404
+        finally:
+            release.set()
+        assert pending.result(timeout=5).status_code == 200
+    assert client.get(path, params={"kind": "pipeline"}).status_code == 404
+
+
+def test_req011_export_size_limit_releases_capacity(
+    client: TestClient, export_path: tuple[str, str, str], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Reject ZIPs exceeding the byte budget, including their archive overhead."""
+    from backend.app.core import export_transport
+
+    _, path, _ = export_path
+    params = {"kind": "pipeline"}
+    expected = client.get(path, params=params)
+    assert expected.status_code == 200
+    with monkeypatch.context() as limited:
+        limited.setattr(export_transport, "MAX_EXPORT_BYTES", len(expected.content) - 1)
+        refused = client.get(path, params=params)
+        assert refused.status_code == 413
+        assert "size limit" in refused.json()["detail"]
+    assert client.get(path, params=params).status_code == 200
+
+
+def test_req011_serialization_failure_preserves_fitted_artifact(
+    client: TestClient, run_store: ExecutionStore, export_path: tuple[str, str, str], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Keep the original fitted reference and suppress private serializer errors."""
+    from backend.app.core import export_transport
+
+    _, path, _ = export_path
+    _, _, _, execution_id, _, result_id, _ = path.split("/")
+    pipeline = run_store.pipeline(UUID(execution_id), UUID(result_id))
+
+    def fail_write(destination: ExportDestination, kind: ExportKind, source: ExportSource) -> None:
+        destination.write(b"incomplete")
+        raise RuntimeError("private serializer diagnostic")
+
+    with monkeypatch.context() as broken:
+        broken.setattr(export_transport, "write_export", fail_write)
+        response = client.get(path, params={"kind": "pipeline"})
+        assert response.status_code == 500
+        assert "private serializer diagnostic" not in response.text
+
+    assert run_store.pipeline(UUID(execution_id), UUID(result_id)) is pipeline
+    assert client.get(path, params={"kind": "pipeline"}).status_code == 200
+
+
+def test_req011_export_releases_capacity_after_send_failure(
+    client: TestClient, export_path: tuple[str, str, str], monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Simulate a disconnect while streaming and check that another request can use the slot."""
+    from backend.app.core import export_transport
+
+    monkeypatch.setattr(export_transport, "_slots", BoundedSemaphore(1))
+    _, path, _ = export_path
+    scope: Scope = {
+        "type": "http", "asgi": {"version": "3.0", "spec_version": "2.4"},
+        "http_version": "1.1", "method": "GET", "path": path, "query_string": b"kind=pipeline",
+        "headers": [],
+    }
+
+    async def receive() -> Message:
+        """Supply the empty GET request body."""
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: Message) -> None:
+        """Close the simulated connection as soon as the server sends the first body bytes."""
+        if message["type"] == "http.response.body":
+            raise OSError("Client disconnected")
+
+    with pytest.raises(ClientDisconnect):
+        run(app(scope, receive, send))
+    assert client.get(path, params={"kind": "pipeline"}).status_code == 200
+
 
 def wait_for_run(client: TestClient, execution_id: str) -> dict[str, object]:
     """Wait for a short real worker run without assuming scheduler timing."""

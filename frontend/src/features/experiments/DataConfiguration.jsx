@@ -142,7 +142,7 @@ function DatasetDetails({ id, defaultTarget, experiment, issues, locked }) {
       </section>
       <section className="panel preview-panel" aria-labelledby="preview-heading">
         <h2 id="preview-heading">Dataset preview</h2>
-        <p className="muted">{dataset.row_count.toLocaleString()} rows · {dataset.column_count} columns · {formatBytes(dataset.original_size_bytes)} CSV</p>
+        <p className="muted">{dataset.row_count.toLocaleString()} samples · {dataset.column_count} columns · {formatBytes(dataset.original_size_bytes)} CSV</p>
         <DatasetPreview dataset={dataset} target={target} excluded={experiment.excludedColumns} />
       </section>
       <DataAnalysis dataset={dataset} experiment={experiment} locked={locked} onToggle={toggleFeature}

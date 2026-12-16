@@ -361,6 +361,28 @@ def test_req006_bounds_candidates_and_rejects_duplicate_ids(client: TestClient, 
     assert any(issue["code"] == "duplicate_candidate_id" for issue in duplicate["issues"])
 
 
+def test_req005_rejects_casefolded_model_names(client: TestClient) -> None:
+    """F-039: compare trimmed names case-insensitively in preflight and execution."""
+    from uuid import uuid4
+
+    request = draft(upload(client))
+    request["models"] = [
+        {"id": "first", "name": " Straße ", "model_id": "DecisionTreeClassifier"},
+        {"id": "second", "name": "STRASSE", "model_id": "DecisionTreeClassifier"},
+    ]
+    preflight = client.post("/api/experiments/validate", json=request).json()
+    assert preflight["ready"] is False
+    assert any(
+        (issue["code"], issue["candidate_id"], issue["field"]) == ("duplicate_candidate_name", "second", "name")
+        for issue in preflight["issues"]
+    )
+    run = client.post(f"/api/experiments/{uuid4()}/executions", json={
+        "execution_id": str(uuid4()), "name": "Run", "configuration": request,
+    })
+    assert run.status_code == 422
+    assert any(issue["code"] == "duplicate_candidate_name" for issue in run.json()["detail"]["issues"])
+
+
 def test_req005_bounds_parameter_count_and_forbids_executable_shapes(client: TestClient) -> None:
     """Permit only bounded maps of scalar parameter values at the request boundary."""
     request = draft(upload(client))

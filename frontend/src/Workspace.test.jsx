@@ -140,7 +140,7 @@ test('F-025 / REQ-017 uploads multipart CSV and reports authoritative inventory 
   expect(within(table).getByText('420 B')).toBeTruthy();
   expect(screen.getByText('1 of 4 datasets')).toBeTruthy();
   expect(screen.queryByLabelText('Target column')).toBeNull();
-  expect(screen.queryByRole('table', { name: 'First 10 of 21 rows' })).toBeNull();
+  expect(screen.queryByRole('table', { name: 'First 10 of 21 samples' })).toBeNull();
 });
 
 test('F-025 / REQ-018 keeps two drafts on the same CSV independent across pages and tabs', async () => {
@@ -148,7 +148,7 @@ test('F-025 / REQ-018 keeps two drafts on the same CSV independent across pages 
   await screen.findByText('orders.csv');
   await createDraft('Experiment 1');
   await chooseData(first, 'quantity', 'classification');
-  const preview = screen.getByRole('table', { name: 'First 10 of 21 rows' });
+  const preview = screen.getByRole('table', { name: 'First 10 of 21 samples' });
   expect(within(preview).getAllByRole('row')).toHaveLength(11);
   expect(within(preview).getByText('<b>Berlin</b>').tagName).toBe('TD');
   expect(within(preview).getAllByText('—')).toHaveLength(9);

@@ -35,7 +35,7 @@ export default function SettingsPage({ connection, inventory }) {
                 <dd>{formatBytes(inventory.storage.estimated_memory_bytes)} / {formatBytes(inventory.storage.max_memory_bytes)}</dd>
               </div>
               <div><dt>Maximum CSV size</dt><dd>{formatBytes(inventory.limits.max_file_bytes)}</dd></div>
-              <div><dt>Maximum rows</dt><dd>{inventory.limits.max_rows.toLocaleString()}</dd></div>
+              <div><dt>Maximum samples</dt><dd>{inventory.limits.max_rows.toLocaleString()}</dd></div>
               <div><dt>Maximum columns</dt><dd>{inventory.limits.max_columns.toLocaleString()}</dd></div>
               <div><dt>Maximum data cells</dt><dd>{inventory.limits.max_cells.toLocaleString()}</dd></div>
             </dl>

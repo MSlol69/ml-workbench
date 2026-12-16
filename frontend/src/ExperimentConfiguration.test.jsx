@@ -120,10 +120,11 @@ test('F-006 / REQ-004 and REQ-005 edits independent candidates, preserves them a
   fireEvent.change(screen.getByLabelText('Maximum depth'), { target: { value: '4' } });
   fireEvent.change(modelPicker, { target: { value: 'DecisionTreeRegressor' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add model' }));
-  fireEvent.click(screen.getAllByRole('checkbox', { name: 'Use no value for Maximum depth' })[1]);
-  expect(screen.getAllByLabelText('Maximum depth')[1].disabled).toBe(true);
+  const secondTree = within(screen.getByRole('article', { name: 'Decision tree regressor' }));
+  fireEvent.click(secondTree.getByRole('checkbox', { name: 'Use no value for Maximum depth' }));
+  expect(secondTree.getByLabelText('Maximum depth').disabled).toBe(true);
   await waitFor(() => {
-    expect(requests.at(-1)?.body.models.map((model) => model.parameters.max_depth)).toEqual([4, null]);
+    expect(requests.at(-1)?.body.models.map((model) => model.parameters.max_depth)).toEqual([null, 4]);
     expect(requests.at(-1)?.body.preprocessing[0].numerical_scaler).toBe('StandardScaler');
   });
   const original = requests.at(-1).body;
@@ -134,7 +135,7 @@ test('F-006 / REQ-004 and REQ-005 edits independent candidates, preserves them a
   tab('Models');
   expect(screen.getAllByText('This model is incompatible with the selected task.')).toHaveLength(2);
   expect(within(screen.getByLabelText('Model to add')).getByRole('option', { name: 'Logistic regression' })).toBeTruthy();
-  expect(screen.getAllByLabelText('Maximum depth')[0].value).toBe('4');
+  expect(within(screen.getByRole('article', { name: 'Shallow tree' })).getByLabelText('Maximum depth').value).toBe('4');
 
   fireEvent.click(screen.getByRole('button', { name: 'Duplicate' }));
   expect(await screen.findByRole('heading', { name: 'Experiment 1 (Copy)' })).toBeTruthy();
@@ -152,10 +153,58 @@ test('F-006 / REQ-004 and REQ-005 edits independent candidates, preserves them a
 
   fireEvent.click(screen.getByRole('link', { name: /^Experiment 1 Draft$/ }));
   tab('Models');
-  expect(screen.getAllByLabelText('Candidate name').map((field) => field.value)).toEqual(['Shallow tree', 'Decision tree regressor']);
-  expect(screen.getAllByLabelText('Maximum depth')[0].value).toBe('4');
+  expect(screen.getAllByLabelText('Candidate name').map((field) => field.value)).toEqual(['Decision tree regressor', 'Shallow tree']);
+  expect(within(screen.getByRole('article', { name: 'Shallow tree' })).getByLabelText('Maximum depth').value).toBe('4');
   tab('Preprocessing');
   expect(screen.getByLabelText('Configuration name').value).toBe('Scaled inputs');
+});
+
+test('F-039 and F-047 / REQ-005 prepend unique candidates and copy current settings independently', async () => {
+  const requests = setup({ options: () => Response.json({ ...catalog, limits: { ...catalog.limits, models: 3 } }) });
+  await openDraft();
+  await addTree();
+  fireEvent.change(screen.getByLabelText('Maximum depth'), { target: { value: '7' } });
+  await addTree();
+  const names = () => screen.getAllByLabelText('Candidate name').map((field) => field.value);
+  expect(names()).toEqual(['Decision tree regressor 2', 'Decision tree regressor']);
+  fireEvent.change(screen.getAllByLabelText('Candidate name')[0], { target: { value: ' DECISION TREE REGRESSOR ' } });
+  expect(screen.getAllByLabelText('Candidate name')[0].getAttribute('aria-invalid')).toBe('true');
+  expect(screen.queryByText('Ready for execution')).toBeNull();
+  fireEvent.change(screen.getAllByLabelText('Candidate name')[0], { target: { value: 'Second tree' } });
+  const original = within(screen.getByRole('article', { name: 'Decision tree regressor' }));
+  fireEvent.click(original.getByRole('button', { name: 'Copy model' }));
+  expect(names()).toEqual(['Decision tree regressor (Copy)', 'Second tree', 'Decision tree regressor']);
+  expect(screen.getAllByLabelText('Maximum depth')[0].value).toBe('7');
+  fireEvent.change(screen.getAllByLabelText('Maximum depth')[0], { target: { value: '9' } });
+  expect(original.getByLabelText('Maximum depth').value).toBe('7');
+  fireEvent.change(screen.getByLabelText('Model to add'), { target: { value: 'DecisionTreeRegressor' } });
+  expect(screen.getByRole('button', { name: 'Add model' }).disabled).toBe(true);
+  expect(screen.getAllByRole('button', { name: 'Copy model' }).every((button) => button.disabled)).toBe(true);
+  await waitFor(() => {
+    const models = requests.at(-1)?.body.models;
+    expect(models.map((model) => model.parameters.max_depth)).toEqual([9, 20, 7]);
+    expect(new Set(models.map((model) => model.id)).size).toBe(3);
+  });
+});
+
+test('F-039 / REQ-005 attaches server name conflicts to the candidate named by the API', async () => {
+  setup({ validate: (body) => {
+    const candidate = body.models.find((model) => model.name === 'Straße');
+    return Response.json({ ready: !candidate, issues: candidate ? [{
+      section: 'models', severity: 'error', candidate_id: candidate.id, field: 'name',
+      code: 'duplicate_candidate_name', message: 'Choose a unique model name.',
+    }] : [] });
+  } });
+  await openDraft();
+  await addTree();
+  await addTree();
+  const [first, second] = screen.getAllByLabelText('Candidate name');
+  fireEvent.change(second, { target: { value: 'STRASSE' } });
+  fireEvent.change(first, { target: { value: 'Straße' } });
+  const conflict = await screen.findByText('Choose a unique model name.');
+  expect(first.getAttribute('aria-describedby')).toBe(conflict.closest('ul').id);
+  expect(first.getAttribute('aria-invalid')).toBe('true');
+  expect(second.getAttribute('aria-invalid')).toBeNull();
 });
 
 test('F-006 / REQ-007 shows field and tab issues, and only warnings permit readiness', async () => {
@@ -240,7 +289,7 @@ test('F-006 / REQ-005 sends catalog-driven boolean and enumeration controls as J
   expect(kernel.value).toBe('rbf');
   fireEvent.change(kernel, { target: { value: 'linear' } });
   await waitFor(() => expect(requests.at(-1)?.body.models.map((model) => model.parameters)).toEqual([
-    { fit_intercept: false }, { kernel: 'linear' },
+    { kernel: 'linear' }, { fit_intercept: false },
   ]));
 });
 
@@ -384,7 +433,7 @@ test('F-038 distinguishes analysis loading, success, empty and request errors', 
   await act(async () => pending.resolve(Response.json({ result: {
     observations: 9, points: [[1, 2]], sampled: true, correlations: [], frequencies: [], box: [],
   } })));
-  expect(await screen.findByText('Showing 1 of 9 observations (sampled).')).toBeTruthy();
+  expect(await screen.findByText('Showing 1 of 9 valid pairs (sampled).')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Run analysis' }));
   expect(await screen.findByText('Analysis is busy.')).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Run analysis' }));

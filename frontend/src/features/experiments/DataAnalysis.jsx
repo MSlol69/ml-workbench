@@ -72,7 +72,7 @@ export default function DataAnalysis({ dataset, experiment, locked, onToggle, on
             {scope === 'training' && <button type="button" className="button" onClick={() => setChosenScope('full')}>Use full dataset</button>}
           </div>
         </div>}
-        {settled?.value && <p className="muted">{settled.value.rows.toLocaleString()} rows · sample standard deviation · numeric summaries exclude missing and infinite values</p>}
+        {settled?.value && <p className="muted">{settled.value.rows.toLocaleString()} samples · sample standard deviation · numeric summaries exclude missing and infinite values</p>}
         {!locked && <div className="page-actions">
           <button type="button" className="button button-quiet" onClick={() => onBulk([])}>Include all features</button>
           <button type="button" className="button button-quiet"
@@ -181,7 +181,7 @@ function AnalysisPlot({ result, settings }) {
       {message && <p className="notice notice-warning">{message}</p>}
       {correlations.length > 0 && <Matrix title={`${title} · ${coefficient}`} rows={columns}
         columns={method === 'target_correlation' ? [target] : columns}
-        legend="−1 negative · +1 positive · — unavailable. n = pairwise valid observations."
+        legend="−1 negative · +1 positive · — unavailable. n = valid pairs."
         cell={(row, col) => {
           const size = method === 'target_correlation' ? 1 : columns.length;
           const item = correlations[row * size + col];
@@ -192,7 +192,7 @@ function AnalysisPlot({ result, settings }) {
       {method === 'box' && !message && <BoxPlot name={columns[0]} values={box} outliers={result.outliers} outlierCount={result.outlier_count} />}
       {frequencies.length > 0 && <BarChart title={`${title} · ${columns[0] ?? target} · observation counts`}
         bars={frequencies.map((item, index) => ({ id: index, label: item.label, value: item.count }))} />}
-      {method !== 'scatter' && !message && !observations && <p className="empty-state">No usable observations.</p>}
+      {method !== 'scatter' && !message && !observations && <p className="empty-state">No usable samples.</p>}
     </div>
   );
 }

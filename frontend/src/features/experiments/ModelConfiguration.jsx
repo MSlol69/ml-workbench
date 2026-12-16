@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { parameterDefaults } from '../../state/experimentConfiguration';
+import { availableModelName, MAX_MODEL_NAME, parameterDefaults } from '../../state/experimentConfiguration';
 import { ConfigurationIssues, OptionsStatus } from './ConfigurationFeedback';
 
 /** Render model candidates without resetting their values on a task or dataset change. */
@@ -9,6 +9,7 @@ export default function ModelConfiguration({ task, candidates, onChange, options
   const catalog = options.value;
   const available = catalog?.models.filter((model) => model.task === task) ?? [];
   const selected = available.find((model) => model.id === picked);
+  const atLimit = Boolean(catalog && candidates.length >= catalog.limits.models);
 
   function updateCandidate(id, edit) {
     onChange((previous) => previous.map((candidate) => (candidate.id === id ? edit(candidate) : candidate)));
@@ -18,12 +19,25 @@ export default function ModelConfiguration({ task, candidates, onChange, options
     if (!selected) return;
     const candidate = {
       id: globalThis.crypto.randomUUID(),
-      name: selected.name,
       model_id: selected.id,
       parameters: parameterDefaults(selected),
     };
-    onChange((previous) => [...previous, candidate]);
+    onChange((previous) => previous.length >= catalog.limits.models ? previous : [
+      { ...candidate, name: availableModelName(previous, selected.name) }, ...previous,
+    ]);
     setPicked('');
+  }
+
+  function copyModel(sourceId) {
+    const id = globalThis.crypto.randomUUID();
+    // Use the latest draft inside the updater so repeated actions respect the limit and names.
+    onChange((previous) => {
+      const source = previous.find((item) => item.id === sourceId);
+      if (!source || previous.length >= catalog.limits.models) return previous;
+      const base = source.name.trim() || catalog.models.find((item) => item.id === source.model_id)?.name || 'Model';
+      return [{ ...source, id, name: availableModelName(previous, base, true),
+        parameters: { ...source.parameters } }, ...previous];
+    });
   }
 
   return (
@@ -44,7 +58,7 @@ export default function ModelConfiguration({ task, candidates, onChange, options
               </select>
             </label>
             <button type="button" className="button button-primary"
-              onClick={addModel} disabled={!selected || candidates.length >= catalog.limits.models}>Add model</button>
+              onClick={addModel} disabled={!selected || atLimit}>Add model</button>
           </div>
           {selected && <p className="muted">{selected.description}</p>}
           <p className="muted">{candidates.length} of {catalog.limits.models} candidates</p>
@@ -53,20 +67,31 @@ export default function ModelConfiguration({ task, candidates, onChange, options
             const candidateIssues = issues.filter((issue) => issue.candidate_id === candidate.id);
             const incompatible = task && model && model.task !== task;
             const description = incompatible && 'This model is incompatible with the selected task.';
-            const modelIssues = candidateIssues.filter((issue) => !model?.parameters.some((param) => param.id === issue.field));
+            const nameIssues = candidateIssues.filter((issue) => issue.field === 'name');
+            const nameIssuesId = `${candidate.id}-name-issues`;
+            const modelIssues = candidateIssues.filter((issue) => issue.field !== 'name'
+              && !model?.parameters.some((param) => param.id === issue.field));
             const edit = (patch) => updateCandidate(candidate.id, (current) => ({ ...current, ...patch }));
             return (
               <article className="candidate-card" key={candidate.id} aria-label={candidate.name || 'Model candidate'}>
                 <header className="candidate-heading">
                   <label className="field">
                     Candidate name
-                    <input value={candidate.name} maxLength={120} onChange={(event) => edit({ name: event.target.value })} />
+                    <input value={candidate.name} maxLength={MAX_MODEL_NAME}
+                      aria-invalid={nameIssues.some((issue) => issue.severity === 'error') || undefined}
+                      aria-describedby={nameIssues.length ? nameIssuesId : undefined}
+                      onChange={(event) => edit({ name: event.target.value })} />
                   </label>
-                  <button type="button" className="button button-quiet"
-                    onClick={() => onChange((previous) => previous.filter((item) => item.id !== candidate.id))}>
-                    Remove model candidate
-                  </button>
+                  <div className="model-candidate-actions">
+                    <button type="button" className="button" disabled={atLimit}
+                      onClick={() => copyModel(candidate.id)}>Copy model</button>
+                    <button type="button" className="button button-quiet"
+                      onClick={() => onChange((previous) => previous.filter((item) => item.id !== candidate.id))}>
+                      Remove model candidate
+                    </button>
+                  </div>
                 </header>
+                <ConfigurationIssues id={nameIssuesId} issues={nameIssues} />
                 <label className="field">
                   Estimator
                   <select value={candidate.model_id} aria-invalid={incompatible ? true : undefined}
