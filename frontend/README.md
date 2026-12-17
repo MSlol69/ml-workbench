@@ -26,4 +26,4 @@
 
 `dist/` contains the output of `npm run build`.
 
-See the [repository README](../README.MD#install-and-start-the-frontend) for startup commands and the [frontend design](../docs/frontend_design.md) for routing, responsive styling and state ownership.
+See the [repository README](../README.md#install-and-start-the-frontend) for startup commands and the [frontend design](../docs/frontend_design.md) for routing, responsive styling and state ownership.

@@ -1,8 +1,12 @@
 <a name="readme-top"></a>
 
 <h1 align="center">ML-Workbench</h1>
-<p align="center">Explore CSV data, compare machine learning models, and export a trained pipeline from your browser.</p>
+<p align="center">Explore CSV data, compare classification and regression models, and export a trained pipeline from your browser.</p>
 <p align="center"><strong>Personal portfolio project · First functional prototype · In active development</strong></p>
+<p align="center">
+  <a href="https://github.com/MSlol69/ml-workbench/actions/workflows/ci.yml"><img src="https://github.com/MSlol69/ml-workbench/actions/workflows/ci.yml/badge.svg?branch=main" alt="GitHub Actions CI status for main"></a>
+</p>
+<p align="center"><a href="#contact">Contact</a> · <a href="#getting-started">Getting Started</a></p>
 
 <details>
   <summary>Table of Contents</summary>
@@ -10,12 +14,13 @@
 - [About the Project](#about-the-project)
 - [Contact](#contact)
 - [Getting Started](#getting-started)
+- [Key Features](#key-features)
 - [Motivation and Learning Objectives](#motivation-and-learning-objectives)
 - [Target Audience](#target-audience)
-- [Key Features](#key-features)
 - [Built With](#built-with)
 - [Usage](#usage)
 - [Architecture](#architecture)
+- [Documentation](#documentation)
 - [Testing and Code Quality](#testing-and-code-quality)
 - [Current Limitations](#current-limitations)
 - [Roadmap](#roadmap)
@@ -74,6 +79,13 @@ If PowerShell blocks the npm script, use `npm.cmd` for the npm commands on Windo
 
 [Back to top](#readme-top)
 
+## Key Features
+
+- **Organize and explore data.** Upload and manage CSVs, preview samples, choose a prediction target, exclude features, and keep separate experiment configurations. Use summary statistics and charts to inspect missing values, distributions, and relationships. Explore the training partition when making modeling decisions.
+- **Configure and compare pipelines.** Run classification or regression with supported estimators and hyperparameters. Combine model candidates with preprocessing options such as imputation, scaling, and categorical encoding.
+- **Tune before the final test.** Cross-validation rotates the validation subset within the training data. Grid search compares specified parameter values on those folds. Candidates share the same holdout split, and final evaluation starts only when you confirm it.
+- **Inspect and export.** Sort results by test metrics, inspect a classification confusion matrix or a regression plot of actual versus predicted values, and download the fitted pipeline, estimator, preprocessing, or configuration from a responsive browser workspace.
+
 ## Motivation and Learning Objectives
 
 I started ML-Workbench to deepen my practical machine learning knowledge and gain experience building a full-stack application. I wanted to understand how the steps I had studied individually fit together in a tool someone else could use.
@@ -89,13 +101,6 @@ Later, I worked extensively with AI coding agents. I defined requirements and ac
 ## Target Audience
 
 The project is intended for students and beginners learning machine learning, developers who want to see a complete tabular workflow, and data scientists exploring a dataset or establishing a simple baseline. The current prototype supports small local experiments and comparisons through the browser. Advanced research workflows still call for established scientific tools.
-
-## Key Features
-
-- **Organize and explore data.** Upload and manage CSVs, preview samples, choose a prediction target, exclude features, and keep separate experiment configurations. Use summary statistics and charts to inspect missing values, distributions, and relationships. Explore the training partition when making modeling decisions.
-- **Configure and compare pipelines.** Run classification or regression with supported estimators and hyperparameters. Combine model candidates with preprocessing options such as imputation, scaling, and categorical encoding.
-- **Tune before the final test.** Cross-validation rotates the validation subset within the training data. Grid search compares specified parameter values on those folds. Candidates share the same holdout split, and final evaluation starts only when you confirm it.
-- **Inspect and export.** Sort results by test metrics, inspect a classification confusion matrix or a regression plot of actual versus predicted values, and download the fitted pipeline, estimator, preprocessing, or configuration from a responsive browser workspace.
 
 ## Built With
 
@@ -168,7 +173,11 @@ The pipeline ZIP bundles the fitted model and its preprocessing with the feature
 
 React manages the workspace and unsubmitted experiment drafts. FastAPI validates requests, and backend services manage uploads, training jobs, result retrieval, and export. The independent Python engine handles analysis, splitting, fitting, and evaluation. Vite forwards local `/api` requests, and the UI polls the API for run progress. The server keeps accepted runs and fitted pipelines in memory and packages artifacts on demand.
 
-See the [architecture and API boundaries](docs/architecture.md), [frontend design](docs/frontend_design.md), and [architecture decisions](docs/decisions.md).
+## Documentation
+
+- **Use the workbench.** [Experiment options and export reuse](docs/usage.md)
+- **Read the implementation.** [System architecture](docs/architecture.md), [frontend reading guide](frontend/README.md), and [decision records](docs/decisions.md)
+- **Check scope and progress.** [Requirements](docs/requirements.md), [current verification](docs/project_status.md), [roadmap](docs/roadmap.md), and [feature backlog](docs/backlog.md)
 
 ## Testing and Code Quality
 
@@ -178,7 +187,7 @@ The project derives behavioral tests from its [requirements](docs/requirements.m
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip check
-.\.venv\Scripts\python.exe -m pytest
+.\.venv\Scripts\python.exe -m pytest tests
 .\.venv\Scripts\python.exe -m mypy
 cd frontend
 npm test

@@ -6,6 +6,10 @@ venv/
 # Python cache
 __pycache__/
 *.py[cod]
+.mypy_cache/
+
+# Locally exported fitted artifacts
+*.joblib
 
 # PyCharm
 .idea/

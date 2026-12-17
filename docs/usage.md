@@ -1,6 +1,6 @@
 # Experiment usage and exports
 
-Start the local workbench and follow the [classification or regression walkthrough](../README.MD#usage) using the supplied synthetic CSV. Select **Slate** in **Settings** to match the README captures.
+Start the local workbench and follow the [classification or regression walkthrough](../README.md#usage) using the supplied synthetic CSV. Select **Slate** in **Settings** to match the README captures.
 
 ## Choose a validation strategy
 

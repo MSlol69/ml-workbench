@@ -10,6 +10,8 @@ Use English for code, identifiers, comments, documentation and suggested commit 
 
 Before planning or editing, inspect the actual working directory and relevant existing code. Read `docs/project_status.md`, `docs/requirements.md`, `docs/architecture.md`, `docs/roadmap.md`, `docs/backlog.md` and `docs/decisions.md` as relevant. Check `git status --short` and the existing diff. Do not assume the documented state is the current state; verify it and flag inconsistencies. Source code establishes current behavior, requirements establish intended behavior, and decisions establish approved constraints. Do not silently rewrite requirements to match defective code.
 
+If local access is unavailable, state that limitation and treat remote copies or uploaded snapshots as potentially out of date.
+
 ## Work modes and scope
 
 - **Planning:** Discuss requirements and trade-offs, record proposals in the backlog, and identify affected files/tests. Do not change application code unless asked to implement. Documentation changes needed to record the proposal are allowed.

@@ -1,74 +1,39 @@
 # System architecture
 
-Status: the Python ML engine, FastAPI dataset management and the React experiment workspace are implemented. See [project status](project_status.md) for verification and [frontend design](frontend_design.md) for routing and state ownership.
+ML-Workbench runs as a single-user workspace with a React browser interface and a local FastAPI process. The [project status](project_status.md) records verification and deployment limits. The [frontend design](frontend_design.md) explains the workspace's routes and state.
 
 ## Logical architecture
 
-```text
-Browser
-  React / React Router / Vite
-        | HTTP: multipart upload, JSON, artifact download
-        v
-FastAPI application (Python)
-  request validation / model catalog / experiment orchestration
-        |
-        v
-ML engine (Python)
-  Dataset -> Experiment -> ExperimentRunner
-                      |--> preprocessing + estimator Pipeline
-                      |--> evaluation / comparison
-                      `--> fitted result / export (planned)
-        |
-        v
-Local in-memory dataset store (result and artifact storage planned)
-        |
-        `--> Optional MySQL persistence (later)
-```
+![UML component diagram for the React workspace, FastAPI API, services, stores, ML engine and artifact exporter](images/architecture-components.svg)
 
-Node.js is the frontend development/build runtime; npm manages frontend dependencies. Neither is intended to replace FastAPI or execute the ML workload. Production hosting is not yet selected.
+React sends requests to FastAPI and polls for execution progress. In development, Vite forwards the relative `/api` path to `127.0.0.1:8000`. A separately served static build needs an HTML fallback for routed pages and an equivalent same-origin API proxy. The Python engine can also be used independently of HTTP.
 
-## Responsibilities and repository layout
+## Component responsibilities
 
-| Path | Responsibility | State |
-| --- | --- | --- |
-| `backend/ml_engine/datasets/` | CSV loading and feature/target extraction | Existing |
-| `backend/ml_engine/models/` | Model configuration and estimator validation | Existing |
-| `backend/ml_engine/preprocessing/` | Configuration, options and ColumnTransformer construction | Existing |
-| `backend/ml_engine/experiments/` | Experiment definition, split, fit, predictions and results | Existing |
-| `backend/ml_engine/evaluation/` | Metrics and comparison sorting | Existing |
-| `common/logger.py` | Shared logging utilities | Existing |
-| `backend/app/main.py` | Create the FastAPI app and mount API routes | Existing |
-| `backend/app/api/health.py` | Health endpoint and response schema | Existing |
-| `backend/app/api/datasets.py` | Upload, inventory, preview, deletion and HTTP error mapping | Existing |
-| `backend/app/api/experiments.py` | Configuration catalog and read-only preflight endpoints | F-006 |
-| `backend/app/schemas/dataset.py` | Pydantic dataset, inventory and resource schemas | Existing |
-| `backend/app/schemas/experiment_configuration.py` | Request, catalog and issue schemas and candidate limits | F-006 |
-| `backend/app/services/configuration_catalog.py` | Trusted estimator factories, parameter rules and engine-backed preprocessing metadata | F-006 |
-| `backend/app/services/configuration_validation.py` | Validate full data, model settings and preprocessing without fitting | F-006 |
-| `backend/app/services/dataset_upload.py` | CSV structure validation, preview and Dataset construction | Existing |
-| `backend/app/core/dataset_store.py` | Bounded process-local UUID store with explicit deletion | Existing |
-| `frontend/` | Node dependencies, Vite development server and frontend test/build configuration | Existing |
-| `tests/backend/` | pytest coverage for the ML engine, HTTP contracts and dataset storage | Existing |
-| `frontend/src/` | Routed workspace, health and dataset API clients, local drafts and UI tests | Existing |
-| `docs/` | Requirements, decisions, status, roadmap and backlog | Documentation baseline |
-
-Preserve existing engine APIs where practical.
-
-The frontend API client uses the relative `/api` prefix. In development, the browser sends requests to Vite, which forwards them to FastAPI on `127.0.0.1:8000`. Static hosting needs an HTML fallback for routed pages and an equivalent API proxy.
-
-The frontend design system extends the existing React view and CSS layers. Shared workspace, form and table styles consume semantic tokens in `frontend/src/styles/theme.css`. The app uses one appearance preference for all routes and persists only its theme ID in local storage. Chart components receive the values already returned by the API and use stable analytical scales. Disclosure choices live above the current experiment tabs, separate from the draft and request payload. See the [design system](design/design-system.md).
-
-Grid Search parameter drafts keep independent manual and range settings. The UI generates explicit values with bounded decimal arithmetic and submits them through the existing `search_space` contract. Enabled incomplete grids block submission locally. The API validates the values and the full workload independently. Same-session duplication retains editor settings, including those preserved when a matching execution snapshot is accepted. Recovery after reload reconstructs manual lists from the effective values in the server snapshot.
-
-Training and Results use a shared final-evaluation view. The workspace execution monitor owns submission, polling and ambiguous-request reconciliation across routes. Its in-flight guard applies to both entry points. The existing final-test endpoint remains authoritative for eligibility and locking.
+| Component | Responsibility |
+| --- | --- |
+| [React workspace](../frontend/src/state/WorkspaceContext.jsx) | Owns unsubmitted drafts, coordinates inventory and validation, and renders the routed experiment views. |
+| [API client and execution monitor](../frontend/README.md#read-the-execution-workflow) | Submit configuration and run commands, recover accepted runs, and reconcile uncertain or stale responses. |
+| [FastAPI routes and schemas](../backend/app/main.py) | Validate requests with Pydantic, expose the local API and map known failures to public responses. |
+| [Dataset upload and storage](../backend/app/services/dataset_upload.py) | Validate CSV structure, preserve a bounded source preview, and create the engine dataset. The [dataset store](../backend/app/core/dataset_store.py) owns inventory, metadata and capacity. |
+| [Catalog and preflight](../backend/app/services/configuration_validation.py) | Check draft inputs against resident data and the server allowlist. The [catalog](../backend/app/services/configuration_catalog.py) supplies controls, defaults and parameter rules. |
+| [Dataset analysis](../backend/app/services/dataset_analysis.py) | Select the full dataset or training scope, enforce analysis limits and call the engine for statistics and plots. |
+| [Execution service](../backend/app/services/experiment_execution.py) and [store](../backend/app/core/execution_store.py) | Dispatch local work and manage execution identity, progress, snapshots, fitted pipelines, results and lifecycle locks in memory. |
+| [Preprocessing](../backend/ml_engine/preprocessing) and [model selection](../backend/ml_engine/experiments/model_selection.py) | Create independent scikit-learn pipelines, run optional cross-validation and Grid Search, and retain the full training fit. |
+| [Evaluation](../backend/ml_engine/evaluation) | Calculate task metrics, comparison values and bounded plot data for the relevant partition. |
+| [Artifact serializer](../backend/app/services/result_export.py) and [HTTP transport](../backend/app/core/export_transport.py) | Generate Joblib ZIP or configuration JSON and enforce download slots, size limits and cleanup. |
 
 ## Execution and analysis data flow
 
-1. FastAPI parses the CSV into a shared read-only dataset. A browser draft stores an explicit target, task, exclusions, split settings and candidate inputs. Setting the dataset default does not change submitted targets.
-2. The API checks the trusted catalog, feature schema and split feasibility. At submission it checks the configuration again, reserves capacity, saves a serialized snapshot and dispatches a worker. The snapshot contains ordered features and dtypes, candidate IDs, estimator defaults and overrides, dataset metadata and runtime versions.
-3. `backend/ml_engine/experiments/holdout.py` generates positional row indices. Validation, training and training-scope EDA use the same function. The feature subset has no effect on row assignment. Every combination fits a new pipeline on training rows and scores the same held-out rows. The runner yields a typed attempt for each completed combination.
-4. `backend/app/core/execution_store.py` owns the lifecycle, snapshots and fitted artifacts. A result ID maps to an execution ID and stable model/preprocessing candidate IDs. The browser polls authoritative progress outside the route tree and uses these IDs for sorting and inspection. The engine is usable by Python callers without the HTTP application.
-5. The EDA engine lives in `backend/ml_engine/datasets`. Dataset analysis services resolve scope and request budgets before passing the selected frame to the engine. Evaluation derives visual summaries from the complete holdout, keeping bounded scatter samples and confusion counts rather than raw prediction vectors.
+1. **Upload.** FastAPI validates a CSV upload, builds a parsed dataset and stores it in the process-local inventory. The preview preserves source text. React records the selected dataset, task, target, exclusions, split and candidate options in the draft.
+2. **Validate.** Preflight checks the trusted catalog, feature schema, split feasibility and workload without fitting or storing the draft. Start checks the configuration again, reserves capacity and captures an immutable submission snapshot.
+3. **Partition.** The shared [holdout function](../backend/ml_engine/experiments/holdout.py) yields positional indices from the same data, target, task, fraction and seed. Classification stratifies and requires every class in both partitions. Regression uses a seeded, unstratified shuffle. A draft can inspect the same training rows for exploration. Feature exclusions and candidate edits leave the row allocation intact.
+4. **Train and select.** Holdout-only training fits each candidate on the training partition. Optional cross-validation creates shared KFold or StratifiedKFold indices within training samples. Each fold fits the entire pipeline using that fold's fitting rows, including preprocessing, and scores its validation rows. Grid Search uses those scores to choose estimator parameters. Reserved final test samples take no part in fitting or model selection.
+5. **Refit and retain.** After cross-validation or Grid Search, refit the selected configuration on the entire training partition. The execution store keeps the fitted candidates, scores and structured failures separately from final test results. A trained experiment stays editable and a new accepted training run supersedes the older fit.
+6. **Test and lock.** The user explicitly confirms final evaluation. The API accepts it for the latest matching trained execution, locks the experiment and scores retained fits on the reserved samples without fitting again. Results publishes the separate final test metrics. Duplicate & Edit gives the settings a new experiment identity.
+7. **Export.** Download a successful tested candidate by execution and result ID. The backend resolves the fitted object and immutable snapshot, then serializes the selected download on demand. See the [usage guide](usage.md#reuse-exported-artifacts) for input schemas, trusted loading and the four download types.
+
+The browser recovers accepted executions while the same API process is running. Drafts that were never submitted are browser memory only. API restart clears uploads, executions, fitted objects and locks.
 
 ## API boundaries
 
@@ -98,7 +63,7 @@ Use validated request schemas, JSON-safe numeric values and safe public errors. 
 
 FastAPI validates drafts against the full resident data and trusted catalog without fitting estimators or saving drafts. Dataset management alone may update the shared default target. Validation and execution receive the explicit draft target, including an explicit missing selection during preflight.
 
-The preflight body contains `dataset_id`, `target`, `task`, `excluded_columns`, `split` (`test_size` and `seed`), `preprocessing` and `models`. Draft data selections may be null. Each candidate has an independent `id` and `name`. Models add `model_id` and `parameters`, while preprocessing candidates supply the four step values. Each issue identifies its `severity`, `section`, `code` and `message`, plus `candidate_id` and `field` when applicable. Warnings are advisory. The workspace supplies explicit split settings to receive rounded partition sizes and blocking feasibility checks. F-006 clients omitting the split receive configuration-only preflight. Execution always validates the effective split, including defaults.
+The preflight body includes `dataset_id`, `target`, `task`, `excluded_columns`, `split`, `validation`, `preprocessing` and `models`. Each model can specify a bounded `search_space` with explicit values. Draft data selections may be null. Each candidate has an independent `id` and `name`. Models add `model_id` and `parameters`, while preprocessing candidates supply the four step values. Each issue identifies its `severity`, `section`, `code` and `message`, plus `candidate_id` and `field` when applicable. Warnings are advisory. The workspace supplies explicit split settings to receive rounded partition sizes and blocking feasibility checks. F-006 clients omitting the split receive configuration-only preflight. Execution always validates the effective split. Defaults are a 0.2 test fraction and split seed 42, with holdout-only training. When enabled, cross-validation defaults to five shuffled folds, CV seed 42 and macro F1 for classification or RMSE for regression.
 
 The catalog allows up to eight model candidates and eight explicit preprocessing configurations per draft, giving 64 default combinations. Local limits below can be adjusted. It describes the five classifiers and five regressors below. Values outside the listed inclusive ranges are rejected.
 
@@ -123,7 +88,7 @@ Metadata reports `original_size_bytes`, `estimated_memory_bytes`, UTC `uploaded_
 
 ## ML integrity and model export
 
-The classification holdout is stratified and requires every class in train and test. Regression uses an unstratified, shuffled holdout. With a fixed split seed, row selection repeats for the same data and task. Estimator reproducibility still depends on estimator settings. EDA and execution use the same deterministic positional holdout. Dataset identity, target, task, test fraction and split seed determine the partitions. Feature exclusions and candidate edits can invalidate fitting without changing the partition. CV creates a reproducible KFold or StratifiedKFold index list within training samples and passes the same list to every pipeline. The selected pipeline refits on the full training partition. Final evaluation predicts on stored test positions only after explicit acceptance.
+A fixed split seed repeats the row allocation for the same data and task. Estimator randomness has its own setting. CSV dtype inference establishes the source schema, and target checks and stratification can inspect labels. Learned transformations and estimator parameters use only the fitting rows of each fold or the training partition.
 
 Metrics preserve undefined R² as JSON null, and unavailable scores sort last. Classification confusion matrices include all test rows and can group rare labels for display. Regression plots sample deterministically when needed, after metrics are computed on all predictions. F-008 resolves a fitted reference with its immutable snapshot and result under the store lock. Serialization runs off the event loop after the lock is released. Once the reference is resolved, an in-flight download may complete even when deletion succeeds. Subsequent requests return HTTP 404. Experiment renames affect workspace labels while the original experiment name remains in each export.
 
@@ -143,7 +108,7 @@ The full-dataset scope helps inspect a CSV before configuring an experiment. Sel
 
 ### Configurable local budgets
 
-Set positive integer `MLWB_…` environment variables before starting the API and restart it to apply changes. For example, in PowerShell set `$env:MLWB_MAX_LOGISTIC_ITERATIONS = '10000'`. The catalog then advertises the same iteration limit the API enforces. Existing defaults were preserved.
+Set positive integer `MLWB_…` environment variables before starting the API and restart it to apply changes. For example, in PowerShell set `$env:MLWB_MAX_LOGISTIC_ITERATIONS = '10000'`. The catalog then advertises the same iteration limit the API enforces. The defaults below apply to one local API process.
 
 | Setting (prefix `MLWB_`) | Default | Scope |
 | --- | ---: | --- |
@@ -172,4 +137,4 @@ Training and result logs contain operation and candidate IDs, failure stages and
 
 ## Testing and delivery
 
-Use pytest for engine and API tests, Vitest for React behavior, and later Playwright for critical end-to-end flows. Keep unit tests fast and use small deterministic datasets. GitHub Actions defines separate jobs for the Python checks and the frontend tests and build. Docker should package the verified application in a later phase.
+The [requirements](requirements.md) define behavioral cases and the [project status](project_status.md#latest-verification-results) records local and hosted evidence. The [CI workflow](../.github/workflows/ci.yml) runs Python and frontend checks on Windows. The [roadmap](roadmap.md) tracks optional packaging and the separate hosted demo scope.
