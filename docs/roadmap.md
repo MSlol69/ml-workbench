@@ -36,4 +36,4 @@ A public demo is a separate release decision; a local demonstration and screensh
 
 ## Next implementation tasks (phase 7)
 
-The F-036 interface redesign and the F-030, F-040 and F-064–F-067 usability pass for F-009 are complete. Prepare the public demonstration materials and portfolio walkthrough. F-026 can use structured validation and final test summaries for experiment reporting. F-059–F-063, logarithmic Grid Search generation (F-068) and full Dark Mode (F-069) remain proposals.
+The F-036 interface redesign and the F-030, F-040 and F-064–F-067 usability pass for F-009 are complete. The [portfolio presentation and walkthrough](project_status.md#portfolio-presentation-f-009) are verified locally and await owner review before publication. F-026 can use structured validation and final test summaries for experiment reporting. F-059–F-063, logarithmic Grid Search generation (F-068) and full Dark Mode (F-069) remain proposals.

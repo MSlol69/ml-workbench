@@ -26,7 +26,7 @@ P0 marks the highest priority, and the roadmap identifies which items gate the f
 | F-006 | Configure and validate experiment drafts | P0 | Done | [F-006 acceptance criteria](requirements.md#f-006-configuration-acceptance-criteria), including F-023 and F-027 |
 | F-007 | Train and compare models in the browser | P0 | Done | [F-007 lifecycle criteria](requirements.md#f-007-execution-and-lifecycle-acceptance-criteria), REQ-006–010, 012–013 |
 | F-008 | Export any successful candidate | P0 | Done | REQ-011, 013; fitted pipeline, estimator, preprocessing and versioned configuration with standalone usage |
-| F-009 | Portfolio polish and demonstration | P0 | Planned | NFR-004, 007; UI polish, README, demo dataset, screenshots, verified walkthrough |
+| F-009 | Portfolio polish and demonstration | P0 | In progress | NFR-004, NFR-007. UI polish and local presentation verified. [Owner review and publication pending](project_status.md#portfolio-presentation-f-009). |
 | F-010 | Continuous integration and packaging | P0 | In progress | NFR-003, NFR-007, NFR-008; GitHub Actions for test and type checks, reproducible Docker packaging later |
 | F-011 | Public demo deployment | P1 | Planned | NFR-005, 007; only after safe resource limits, isolation and hosting review |
 | F-012 | Cross-validation | P0 | Done | REQ-014; fold-safe preprocessing, separate CV and test results, phase 6.1 |
@@ -348,7 +348,7 @@ F-008 verified scoped API downloads (F-003), export logging (F-020) and the affe
 
 ## Post-redesign follow-ups
 
-Proposed on 2026-12-17. The owner considers the current interface sufficient for the MVP. These priorities are planning suggestions outside the functional MVP gate. F-009 still covers portfolio preparation and the demonstration walkthrough. F-068 remains the proposal for logarithmic generation alongside the existing manual values and linear ranges.
+Proposed on 2026-12-17. The owner considers the current interface sufficient for the MVP. These priorities are planning suggestions outside the functional MVP gate. See the [portfolio presentation status](project_status.md#portfolio-presentation-f-009) for F-009. F-068 remains the proposal for logarithmic generation alongside the existing manual values and linear ranges.
 
 The owner confirmed the missing automatic Results navigation in F-070 and explicitly prefers Slate in F-071. Reported visual observations come from screenshot review and still need reproduction in the relevant browser and device states. Chart and workflow additions are improvement proposals.
 

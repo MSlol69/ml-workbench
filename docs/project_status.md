@@ -1,6 +1,6 @@
 # Current development status
 
-Documentation snapshot: 2026-12-16. Current verification uses the local Windows checkout with Python 3.12 and Node 26.
+Documentation snapshot: 2026-12-17. Current verification uses Windows with Python 3.12 and Node 26.
 
 ## Engine readiness
 
@@ -33,7 +33,7 @@ Documentation snapshot: 2026-12-16. Current verification uses the local Windows 
 
 ## F-008 export and candidate workflow
 
-- Export resolves the selected successful result and returns a fitted pipeline, estimator or preprocessing ZIP, or a standalone versioned configuration JSON. See [ADR-009](decisions.md#adr-009--artifact-format-accepted) and the [loading examples](../README.MD#export-and-reuse-a-result).
+- Export resolves the selected successful result and returns a fitted pipeline, estimator or preprocessing ZIP, or a standalone versioned configuration JSON. See [ADR-009](decisions.md#adr-009--artifact-format-accepted) and the [artifact reuse guide](usage.md#reuse-exported-artifacts).
 - Results has sortable headers and stable selection. Model drafts support copy, insertion at the top and case-insensitive name validation. Affected screens use Samples for row counts.
 - Automated verification passed with 268 pytest and 47 Vitest cases, both strict mypy checks across 74 files and the Vite production build. Python dependency consistency and an offline locked npm install passed. The npm audit reported zero advisories. Existing Python warnings cover Starlette's HTTPX test client and convergence on unscaled logistic regression.
 - Exported artifacts reproduced predictions and preprocessing outputs in an isolated Python process outside the checkout. The same three cases passed in a separate compatible virtual environment for Raw regression and dense and sparse classification. The classification checks include unseen categories and missing input values.
@@ -53,14 +53,20 @@ Documentation snapshot: 2026-12-16. Current verification uses the local Windows 
 - Local Chrome exercised classification with two preprocessing configurations and two model candidates, cross-validation, grid search, expected training failures and final test confirmation. It downloaded all four selected-candidate artifacts. Regression used holdout training, final testing and the actual-versus-predicted plot. Checked empty, invalid, running and locked states using synthetic data.
 - The experiment tabs reflowed at 1920, 1440, 1024, 768, 390 and 320 CSS pixels without document overflow. Chrome verified keyboard focus, locked disclosures, native dialog dismissal, drawer focus restoration, the accessible upload label and offline retry. Local checks included 200% visual zoom and its 720 CSS-pixel reflow equivalent. Browser-toolbar zoom and full assistive technology coverage remain unverified. Local screenshots are kept in Git-ignored storage.
 - Local regression checks passed with 55 Vitest and 284 pytest tests, the Vite build, both strict mypy checks across 78 files, and dependency consistency checks. The existing CI workflow covers these test and build stages. A hosted run remains unverified.
-- F-009 still needs curated public demo assets and a portfolio walkthrough. Column visibility controls (F-046) and repeatable browser/visual regression automation (F-063) remain proposals.
+- Column visibility controls (F-046) and repeatable browser/visual regression automation (F-063) remain proposals.
 
 ## Second analytical interface pass (F-030, F-040, F-064–F-067)
 
 - Implemented the structured numeric column picker, contextual validation, analytical disclosures, compact manual and range-based Grid Search, and final evaluation from Training and Results. Updated the design system and local skill. Graphite is the default, with Slate and Neutral available in Settings.
 - Local Chrome 158 used an isolated FastAPI instance and synthetic CSVs. Verified upload, default target editing and alignment, long column names with 100 columns, filtering, bounded bulk selection behavior, multiple configurations and candidates, integer and decimal ranges, invalid ranges, execution with Holdout and cross-validation with Grid Search, partial training failures, confirmation from both tabs, locked runs, classification and regression results, four artifact downloads, and theme recovery after reload.
 - Reviewed rendered screenshots and refined the experiment header, final action placement and Slate's sidebar badge contrast. Tested widths from 1920 down to 320 CSS pixels, keyboard focus and disclosures, dialog dismissal and drawer focus return. Chrome page scaling reached 200%, with a separate 720 CSS-pixel reflow check. The minimum checked text contrast was 5.07:1 and focus, control and chart contrast was 3.96:1 across 34 token pairings per theme. The browser's toolbar zoom and full assistive technology coverage remain unverified. Local screenshots are in Git-ignored `storage/ui-pass-2/`.
-- The full local checks passed with 72 Vitest and 284 pytest cases, both strict mypy commands across 78 files, the Vite build, dependency consistency and an isolated offline npm lockfile install. pytest reported the existing Starlette/HTTPX and logistic convergence warnings. Hosted CI remains unverified. F-009 still needs curated demonstration materials and publication review. F-063, F-068 and F-069 remain proposed.
+- The full local checks passed with 72 Vitest and 284 pytest cases, both strict mypy commands across 78 files, the Vite build, dependency consistency and an isolated offline npm lockfile install. pytest reported the existing Starlette/HTTPX and logistic convergence warnings. Hosted CI remains unverified. F-063, F-068 and F-069 remain proposed.
+
+## Portfolio presentation (F-009)
+
+- The [portfolio README](../README.MD) includes five Slate screenshots, a local setup guide, and classification and regression walkthroughs using the tracked synthetic orders CSV.
+- A source snapshot installed with Python 3.12.10 in a fresh virtual environment and Node.js 26.13.1 with an offline npm lockfile install. Chrome verified classification with three-fold CV and grid search, regression with holdout only, separate final testing, and the documented downloads. Both exported pipelines reloaded and produced predictions with the API stopped.
+- Owner review and publication remain pending. The repository has no license file, and public access and hosted CI were not verified.
 
 ## Typing debt
 
@@ -82,4 +88,4 @@ Portfolio polish, Docker packaging, experiment reports and persistence.
 
 ## Immediate next action
 
-Continue F-009 with a verified portfolio walkthrough of holdout, CV and grid search. F-026 can reuse the separate validation and final test summaries for experiment reports.
+The owner reviews the F-009 portfolio material before publication. F-026 can reuse the separate validation and final test summaries for experiment reports.
